@@ -16,6 +16,11 @@ import {
   Compass,
   MessageSquare,
   Sliders,
+  Newspaper,
+  Bug,
+  CalendarClock,
+  Smartphone,
+  Rocket,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -28,10 +33,15 @@ export const Sidebar: React.FC = () => {
     { label: 'Kullanıcılar', href: '/users', icon: Users },
     { label: 'Kampanyalar', href: '/campaigns', icon: Tag },
     { label: 'Keşif Yerleri', href: '/places', icon: Compass },
+    { label: 'Haberler & Duyurular', href: '/news', icon: Newspaper },
+    { label: 'Randevu Yönetimi', href: '/appointments', icon: CalendarClock },
     { label: 'Geri Bildirim & Öneri', href: '/feedback', icon: MessageSquare },
     { label: 'Şikayet & Denetim', href: '/reports', icon: AlertTriangle },
     { label: 'Reklam Yönetimi', href: '/ads', icon: Megaphone },
     { label: 'Sistem & Depolama', href: '/settings', icon: Sliders },
+    { label: 'Uygulama Sürümleri', href: '/app-versions', icon: Smartphone },
+    { label: 'OTA Güncellemeleri', href: '/ota-updates', icon: Rocket },
+    { label: 'Hata Takibi', href: '/error-logs', icon: Bug },
     { label: 'Güvenlik Logları', href: '/activity-logs', icon: ShieldCheck },
     { label: 'Sistem Durumu', href: '/health', icon: Activity },
   ];

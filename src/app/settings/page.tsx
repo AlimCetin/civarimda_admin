@@ -15,10 +15,11 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import api from '../../lib/api';
-import { AppSetting } from '../../lib/types';
+import { AppSetting, StorageQuotaStatus } from '../../lib/types';
 
 export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
+  const [quota, setQuota] = useState<StorageQuotaStatus | null>(null);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
@@ -50,13 +51,21 @@ export default function SettingsPage() {
   const loadSettings = async () => {
     try {
       setLoading(true);
-      const items: AppSetting[] = await api.getSettings();
-      const mapped: Record<string, string> = { ...settings };
-      for (const item of items) {
-        mapped[item.key] = item.value;
+      const [items, quotaRes] = await Promise.allSettled([
+        api.getSettings(),
+        api.getStorageQuota(),
+      ]);
+      if (items.status === 'fulfilled') {
+        const mapped: Record<string, string> = { ...settings };
+        for (const item of items.value) {
+          mapped[item.key] = item.value;
+        }
+        setSettings(mapped);
       }
-      setSettings(mapped);
-    } catch (err: any) {
+      if (quotaRes.status === 'fulfilled') {
+        setQuota(quotaRes.value);
+      }
+    } catch (err: unknown) {
       console.error('Ayarlar yüklenemedi:', err);
       setErrorMessage('Ayarlar yüklenirken bir sorun oluştu.');
     } finally {
@@ -143,6 +152,37 @@ export default function SettingsPage() {
         <div className="card" style={{ backgroundColor: 'rgba(16, 185, 129, 0.1)', borderColor: 'rgba(16, 185, 129, 0.3)', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 10 }}>
           <CheckCircle2 size={18} color="#10B981" />
           <span style={{ color: '#10B981', fontSize: 13, fontWeight: 600 }}>{successMessage}</span>
+        </div>
+      )}
+
+      {/* Canlı Bulut Depolama Kota Göstergesi */}
+      {quota && (
+        <div className="card" style={{ marginBottom: 24, padding: '18px 20px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Cloud size={18} color="#38bdf8" />
+              <span style={{ fontWeight: 700, color: '#fff', fontSize: 15 }}>
+                Depolama Kota Kontrolü ({quota.provider === 'r2' ? 'Cloudflare R2' : 'Yerel Disk'})
+              </span>
+            </div>
+            <span style={{ fontSize: 13, fontWeight: 700, color: quota.isFull ? '#f87171' : quota.isWarning ? '#fbbf24' : '#34d399' }}>
+              {quota.usedFormatted} / {quota.quotaFormatted} ({quota.usagePercent}%)
+            </span>
+          </div>
+          <div style={{ height: 8, background: 'rgba(255,255,255,0.08)', borderRadius: 4, overflow: 'hidden', marginBottom: 8 }}>
+            <div
+              style={{
+                width: `${quota.usagePercent}%`,
+                height: '100%',
+                background: quota.isFull ? '#ef4444' : quota.isWarning ? '#f59e0b' : '#10b981',
+                transition: 'width 0.3s ease',
+              }}
+            />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-muted)' }}>
+            <span>Kalan Alan: <strong style={{ color: '#fff' }}>{quota.remainingFormatted}</strong></span>
+            <span>Toplam Dosya: <strong style={{ color: '#fff' }}>{quota.fileCount.toLocaleString('tr-TR')}</strong></span>
+          </div>
         </div>
       )}
 

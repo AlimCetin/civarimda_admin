@@ -4,7 +4,11 @@ import {
   Report,
   ReportStats,
   Ad,
+  AdPackage,
   AdStats,
+  RegionalNews,
+  NewsCategory,
+  NewsScope,
   ActivityLog,
   PaginatedResponse,
   SystemHealth,
@@ -18,6 +22,14 @@ import {
   Feedback,
   FeedbackStats,
   AppSetting,
+  StorageQuotaStatus,
+  SystemErrorLog,
+  SystemErrorSource,
+  AppointmentItem,
+  AppointmentStatus,
+  AppointmentAnalyticsResponse,
+  AppVersionItem,
+  OtaReleaseItem,
 } from './types';
 
 const DEFAULT_API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://civarimda.onrender.com/api';
@@ -165,16 +177,16 @@ class ApiClient {
           status: isDbConnected ? 'connected' : 'disconnected',
         },
         memoryUsage: {
-          heapUsedMB: parseMb(detailed?.system?.memory?.heapUsed) || 37,
-          heapTotalMB: parseMb(detailed?.system?.memory?.heapTotal) || 41,
-          rssMB: parseMb(detailed?.system?.memory?.total) || 95,
+          heapUsedMB: parseMb(detailed?.system?.memory?.heapUsed),
+          heapTotalMB: parseMb(detailed?.system?.memory?.heapTotal),
+          rssMB: parseMb(detailed?.system?.memory?.total),
         },
         uptimeSeconds: Math.floor(detailed?.uptime || 0),
         version: detailed?.version || 'v1.0.2',
       };
     } catch {
-      // 2. Detaylı uç nokta erişilemezse standart /health ile doğrula
-      const basic = await this.request<any>('/health');
+      // 2. Detaylı uç nokta erişilemezse standart /health ile doğrula (sahte bellek verisi üretme)
+      const basic = await this.request<{ status?: string }>('/health');
       const isOk =
         typeof basic?.status === 'string' &&
         (basic.status.toLowerCase() === 'ok' || basic.status.toLowerCase() === 'healthy');
@@ -186,9 +198,9 @@ class ApiClient {
           status: isOk ? 'connected' : 'disconnected',
         },
         memoryUsage: {
-          heapUsedMB: 38,
-          heapTotalMB: 64,
-          rssMB: 85,
+          heapUsedMB: 0,
+          heapTotalMB: 0,
+          rssMB: 0,
         },
         uptimeSeconds: 0,
         version: 'v1.0.2',
@@ -360,6 +372,12 @@ class ApiClient {
     });
   }
 
+  async approveAd(id: string): Promise<Ad> {
+    return this.request<Ad>(`/ads/${id}/approve`, {
+      method: 'POST',
+    });
+  }
+
   // --- Activity / Audit Logs ---
   async getActivityLogs(params: {
     page?: number;
@@ -458,6 +476,10 @@ class ApiClient {
     });
   }
 
+  async getStorageQuota(): Promise<StorageQuotaStatus> {
+    return this.request<StorageQuotaStatus>('/admin/storage-quota');
+  }
+
   // --- Geri Bildirimler & Değerlendirmeler (Feedback) ---
   async getFeedbacks(params: { status?: string; type?: string } = {}): Promise<Feedback[]> {
     const query = new URLSearchParams();
@@ -476,6 +498,211 @@ class ApiClient {
       method: 'PATCH',
       body: JSON.stringify({ status, adminNote }),
     });
+  }
+
+  // --- Bölgesel Haberler ve Duyurular (News) ---
+  async getNews(params: {
+    city?: string;
+    scope?: NewsScope;
+    category?: NewsCategory;
+    page?: number;
+    limit?: number;
+    includeInactive?: boolean;
+  } = {}): Promise<{ items: RegionalNews[]; pagination: { page: number; limit: number; total: number; hasMore: boolean } }> {
+    const query = new URLSearchParams();
+    if (params.city) query.append('city', params.city);
+    if (params.scope) query.append('scope', params.scope);
+    if (params.category) query.append('category', params.category);
+    if (params.page) query.append('page', params.page.toString());
+    if (params.limit) query.append('limit', params.limit.toString());
+    if (params.includeInactive) query.append('includeInactive', 'true');
+    return this.request(`/news?${query.toString()}`);
+  }
+
+  async createNews(data: Partial<RegionalNews>): Promise<RegionalNews> {
+    return this.request<RegionalNews>('/news', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateNews(id: string, data: Partial<RegionalNews>): Promise<RegionalNews> {
+    return this.request<RegionalNews>(`/news/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteNews(id: string): Promise<{ success: boolean }> {
+    return this.request(`/news/${id}`, { method: 'DELETE' });
+  }
+
+  // --- Reklam Paketleri Yönetimi (Ad Packages) ---
+  async getAdPackagesAdmin(): Promise<AdPackage[]> {
+    return this.request<AdPackage[]>('/ads/packages/all');
+  }
+
+  async createAdPackage(data: Partial<AdPackage>): Promise<AdPackage> {
+    return this.request<AdPackage>('/ads/packages', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateAdPackage(id: string, data: Partial<AdPackage>): Promise<AdPackage> {
+    return this.request<AdPackage>(`/ads/packages/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteAdPackage(id: string): Promise<{ success: boolean }> {
+    return this.request(`/ads/packages/${id}`, { method: 'DELETE' });
+  }
+
+  // --- Sistem Hata Takibi (Error Tracking) ---
+  async getErrorLogs(params: {
+    source?: SystemErrorSource;
+    isResolved?: boolean;
+    page?: number;
+    limit?: number;
+  } = {}): Promise<{
+    items: SystemErrorLog[];
+    stats: { unresolvedCount: number; backendCount: number; mobileCount: number; adminCount: number };
+    pagination: { page: number; limit: number; total: number; hasMore: boolean };
+  }> {
+    const query = new URLSearchParams();
+    if (params.source) query.append('source', params.source);
+    if (params.isResolved !== undefined) query.append('isResolved', String(params.isResolved));
+    if (params.page) query.append('page', String(params.page));
+    if (params.limit) query.append('limit', String(params.limit));
+    return this.request(`/admin/error-logs?${query.toString()}`);
+  }
+
+  async resolveErrorLog(id: string, isResolved = true): Promise<SystemErrorLog> {
+    return this.request<SystemErrorLog>(`/admin/error-logs/${id}/resolve`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isResolved }),
+    });
+  }
+
+  // --- Kuaför & İşletme Randevu Yönetimi (Appointments) ---
+  async getAdminAppointments(params: {
+    status?: AppointmentStatus;
+    search?: string;
+    page?: number;
+    limit?: number;
+  } = {}): Promise<{
+    items: AppointmentItem[];
+    stats: {
+      total: number;
+      pendingCount: number;
+      confirmedCount: number;
+      completedCount: number;
+      cancelledCount: number;
+    };
+    pagination: { page: number; limit: number; total: number; hasMore: boolean };
+  }> {
+    const query = new URLSearchParams();
+    if (params.status) query.append('status', params.status);
+    if (params.search) query.append('search', params.search);
+    if (params.page) query.append('page', String(params.page));
+    if (params.limit) query.append('limit', String(params.limit));
+    return this.request(`/appointments/admin/all?${query.toString()}`);
+  }
+
+  async updateAdminAppointmentStatus(
+    id: string,
+    status: AppointmentStatus,
+    cancelReason?: string,
+  ): Promise<AppointmentItem> {
+    return this.request<AppointmentItem>(`/appointments/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, cancelReason }),
+    });
+  }
+
+  async getBusinessPriceList(businessId: string): Promise<Array<{
+    id: string;
+    name: string;
+    description: string;
+    durationMinutes: number;
+    price: number;
+    currency: string;
+  }>> {
+    return this.request(`/appointments/businesses/${businessId}/services`);
+  }
+
+  async getAdminAppointmentAnalytics(
+    month?: string,
+    businessId?: string,
+  ): Promise<AppointmentAnalyticsResponse> {
+    const query = new URLSearchParams();
+    if (month) query.append('month', month);
+    if (businessId) query.append('businessId', businessId);
+    return this.request<AppointmentAnalyticsResponse>(
+      `/appointments/analytics/admin?${query.toString()}`,
+    );
+  }
+
+  // --- Uygulama Versiyonlama & Bilgilendirme ---
+  async getAppVersions(): Promise<AppVersionItem[]> {
+    return this.request<AppVersionItem[]>('/admin/app-versions');
+  }
+
+  async createAppVersion(data: Partial<AppVersionItem>): Promise<AppVersionItem> {
+    return this.request<AppVersionItem>('/admin/app-versions', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateAppVersion(id: string, data: Partial<AppVersionItem>): Promise<AppVersionItem> {
+    return this.request<AppVersionItem>(`/admin/app-versions/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteAppVersion(id: string): Promise<{ success: boolean }> {
+    return this.request(`/admin/app-versions/${id}`, { method: 'DELETE' });
+  }
+
+  // --- OTA Güncellemeleri (Hot Updater Control Plane) ---
+  async getOtaReleases(): Promise<OtaReleaseItem[]> {
+    return this.request<OtaReleaseItem[]>('/admin/ota');
+  }
+
+  async uploadOtaRelease(formData: FormData): Promise<OtaReleaseItem> {
+    const token = this.getToken();
+    const targetUrl = `${this.baseUrl}/admin/ota/upload`;
+    const res = await fetch('/api/proxy/admin/ota/upload', {
+      method: 'POST',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        'x-target-url': this.baseUrl,
+      },
+      body: formData,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || `OTA yükleme hatası (${res.status}) - ${targetUrl}`);
+    }
+    return res.json();
+  }
+
+  async updateOtaRelease(
+    id: string,
+    data: Partial<Pick<OtaReleaseItem, 'isEnabled' | 'shouldForceUpdate' | 'rolloutPercentage' | 'releaseNotes'>>,
+  ): Promise<OtaReleaseItem> {
+    return this.request<OtaReleaseItem>(`/admin/ota/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async rollbackOtaRelease(id: string): Promise<{ disabledId: string; restoredId: string | null }> {
+    return this.request(`/admin/ota/${id}/rollback`, { method: 'POST' });
   }
 }
 

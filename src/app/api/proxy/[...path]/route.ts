@@ -1,24 +1,58 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const DEFAULT_BACKEND = 'https://civarimda.onrender.com/api';
+const DEFAULT_BACKEND = process.env.BACKEND_API_URL || 'https://civarimda.onrender.com/api';
+
+/**
+ * SSRF saldırılarını önlemek için proxy'nin yönlendirebileceği izinli backend kökenleri.
+ */
+const ALLOWED_ORIGINS = new Set<string>([
+  'https://civarimda.onrender.com',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+]);
+
+if (process.env.BACKEND_API_URL) {
+  try {
+    ALLOWED_ORIGINS.add(new URL(process.env.BACKEND_API_URL).origin);
+  } catch {
+    // Geçersiz ortam değişkeni yoksayılır
+  }
+}
+
+function resolveAllowedTargetBase(rawHeader: string | null): string | null {
+  if (!rawHeader || rawHeader.includes('civarimda-api')) {
+    return DEFAULT_BACKEND;
+  }
+  try {
+    const parsed = new URL(rawHeader);
+    if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || !ALLOWED_ORIGINS.has(parsed.origin)) {
+      return null;
+    }
+    const cleanPath = parsed.pathname.endsWith('/') ? parsed.pathname.slice(0, -1) : parsed.pathname;
+    return `${parsed.origin}${cleanPath}`;
+  } catch {
+    return null;
+  }
+}
 
 async function handleProxy(req: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
   try {
     const { path } = await params;
-    const subPath = (path || []).join('/');
+    const segments = (path || []).filter(Boolean);
+    if (segments.some((seg) => seg === '..' || seg === '.')) {
+      return NextResponse.json({ message: 'Geçersiz istek yolu.' }, { status: 400 });
+    }
+    const subPath = segments.join('/');
 
-    // Get target backend URL from custom header or fallback to default
-    let targetBase = req.headers.get('x-target-url') || DEFAULT_BACKEND;
-    if (targetBase.includes('civarimda-api')) {
-      targetBase = DEFAULT_BACKEND;
+    const targetBase = resolveAllowedTargetBase(req.headers.get('x-target-url'));
+    if (!targetBase) {
+      return NextResponse.json({ message: 'İzin verilmeyen hedef API adresi.' }, { status: 403 });
     }
     const cleanTargetBase = targetBase.endsWith('/') ? targetBase.slice(0, -1) : targetBase;
 
-    // Preserve query string
     const search = req.nextUrl.search;
     const targetUrl = `${cleanTargetBase}/${subPath}${search}`;
 
-    // Prepare headers for upstream backend
     const upstreamHeaders: Record<string, string> = {
       'Content-Type': req.headers.get('content-type') || 'application/json',
       Accept: 'application/json',
@@ -29,14 +63,13 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
       upstreamHeaders['Authorization'] = authHeader;
     }
 
-    // Prepare body if not GET or HEAD
-    let body: any = undefined;
+    let body: string | undefined = undefined;
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       try {
         const text = await req.text();
         if (text) body = text;
       } catch {
-        // No body
+        // Gövde yoksa undefined olarak devam et
       }
     }
 
@@ -48,20 +81,29 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
     });
 
     const responseData = await upstreamResponse.text();
+    const rawContentType = upstreamResponse.headers.get('content-type') || 'application/json';
+    const safeContentType = rawContentType.includes('application/json')
+      ? rawContentType
+      : 'text/plain; charset=utf-8';
 
     return new NextResponse(responseData, {
       status: upstreamResponse.status,
       headers: {
-        'Content-Type': upstreamResponse.headers.get('content-type') || 'application/json',
+        'Content-Type': safeContentType,
+        'X-Content-Type-Options': 'nosniff',
       },
     });
-  } catch (error: any) {
-    console.error('API Proxy Error:', error);
+  } catch (error: unknown) {
+    console.error('API Proxy Error:', error instanceof Error ? error.message : String(error));
     return NextResponse.json(
-      { message: 'Proxy sunucu hatası: ' + (error.message || 'Hedef API sunucusuna erişilemedi.') },
+      { message: 'Proxy sunucu hatası: Hedef API sunucusuna erişilemedi.' },
       { status: 502 }
     );
   }
+}
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204 });
 }
 
 export const GET = handleProxy;
@@ -69,4 +111,3 @@ export const POST = handleProxy;
 export const PUT = handleProxy;
 export const DELETE = handleProxy;
 export const PATCH = handleProxy;
-export const OPTIONS = handleProxy;

@@ -27,17 +27,12 @@ export default function LoginPage() {
     try {
       await login(email, password);
       showToast('Yönetici girişi başarılı!', 'success');
-    } catch (err: any) {
-      showToast(err.message || 'Giriş yapılamadı. Bilgilerinizi kontrol edin.', 'error');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Giriş yapılamadı. Bilgilerinizi kontrol edin.';
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleFillDemo = (demoEmail: string) => {
-    setEmail(demoEmail);
-    setPassword('123456');
-    showToast(`Bilgiler dolduruldu: ${demoEmail}`, 'info');
   };
 
   const handleApiToggle = () => {
@@ -156,31 +151,6 @@ export default function LoginPage() {
             )}
           </button>
         </form>
-
-        {/* Quick Fill Helpers for Testing */}
-        <div style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--border-subtle)' }}>
-          <p style={{ fontSize: 11, color: 'var(--text-dim)', textAlign: 'center', marginBottom: 10, fontWeight: 600 }}>
-            HIZLI TEST HESAPLARI (SEED DATA)
-          </p>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <button
-              type="button"
-              onClick={() => handleFillDemo('ali@a.com')}
-              className="btn btn-secondary btn-sm"
-              style={{ fontSize: 11 }}
-            >
-              👑 Yönetici (ali@a.com)
-            </button>
-            <button
-              type="button"
-              onClick={() => handleFillDemo('ali1@a.com')}
-              className="btn btn-secondary btn-sm"
-              style={{ fontSize: 11 }}
-            >
-              🛡️ Moderatör (ali1@a.com)
-            </button>
-          </div>
-        </div>
 
         {/* API Switcher Footer */}
         <div style={{ marginTop: 20, textAlign: 'center' }}>

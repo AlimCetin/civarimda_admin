@@ -7,6 +7,13 @@ export interface User {
   bio: string;
   role: UserRole;
   isVerified: boolean;
+  isBusiness?: boolean;
+  businessName?: string | null;
+  businessCategory?: string | null;
+  businessPhone?: string | null;
+  businessCity?: string | null;
+  businessAddress?: string | null;
+  businessVerified?: boolean;
   warningCount: number;
   isPermanentlyBanned: boolean;
   bannedUntil: string | null;
@@ -64,7 +71,8 @@ export interface ReportStats {
   total: number;
 }
 
-export type AdStatus = 'draft' | 'active' | 'paused' | 'completed';
+export type AdStatus = 'draft' | 'active' | 'paused' | 'expired' | 'completed' | 'pending_review';
+export type AdScope = 'national' | 'regional';
 
 export interface Ad {
   id: string;
@@ -76,6 +84,10 @@ export interface Ad {
   targetUrl?: string;
   linkUrl?: string;
   status: AdStatus;
+  scope?: AdScope;
+  city?: string | null;
+  isFreeTier?: boolean;
+  maxImpressions?: number;
   impressions?: number;
   clicks?: number;
   views?: number;
@@ -86,6 +98,41 @@ export interface Ad {
   startDate?: string;
   endDate?: string;
   createdBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdPackage {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  scope: AdScope;
+  durationDays: number;
+  maxImpressions: number;
+  price: number;
+  currency: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type NewsCategory = 'news' | 'announcement' | 'emergency';
+export type NewsScope = 'regional' | 'national';
+
+export interface RegionalNews {
+  id: string;
+  title: string;
+  summary: string;
+  content: string;
+  category: NewsCategory;
+  scope: NewsScope;
+  city: string | null;
+  imageUrl: string | null;
+  isPinned: boolean;
+  isActive: boolean;
+  publishedBy: string;
+  expiresAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -233,5 +280,125 @@ export interface AppSetting {
   isSecret: boolean;
   isPublic: boolean;
   updatedAt: string;
+}
+
+export interface StorageQuotaStatus {
+  provider: 'local' | 'r2';
+  usedBytes: number;
+  quotaBytes: number;
+  remainingBytes: number;
+  usagePercent: number;
+  fileCount: number;
+  usedFormatted: string;
+  quotaFormatted: string;
+  remainingFormatted: string;
+  isWarning: boolean;
+  isFull: boolean;
+}
+
+export type SystemErrorSource = 'backend' | 'mobile' | 'admin';
+
+export interface SystemErrorLog {
+  id: string;
+  source: SystemErrorSource;
+  severity: 'warning' | 'error' | 'fatal';
+  message: string;
+  stack: string | null;
+  path: string | null;
+  method: string | null;
+  statusCode: number | null;
+  userId: string | null;
+  deviceInfo: string | null;
+  isResolved: boolean;
+  resolvedBy: string | null;
+  createdAt: string;
+}
+
+export type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
+
+export interface AppointmentItem {
+  id: string;
+  businessUserId: string;
+  customerId: string;
+  serviceId: string;
+  serviceName: string;
+  durationMinutes: number;
+  price: number;
+  appointmentDate: string;
+  startTime: string;
+  endTime: string;
+  status: AppointmentStatus;
+  requestedTreatment?: string;
+  customerNote: string;
+  businessNote: string;
+  createdAt: string;
+  business?: {
+    id: string;
+    businessName: string;
+    businessCity?: string | null;
+    businessPhone?: string | null;
+  } | null;
+  customer?: {
+    id: string;
+    fullName: string;
+  } | null;
+}
+
+export interface AppVersionItem {
+  id: string;
+  version: string;
+  platform: 'all' | 'android' | 'ios';
+  title: string;
+  releaseNotes: string;
+  forceUpdate: boolean;
+  minSupportedVersion: string | null;
+  androidStoreUrl: string;
+  iosStoreUrl: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface OtaReleaseItem {
+  id: string;
+  platform: 'android' | 'ios';
+  channel: 'production' | 'staging';
+  targetAppVersion: string;
+  bundleUrl: string;
+  fileHash: string;
+  rsaSignature: string;
+  fileSizeBytes: string;
+  releaseNotes: string;
+  shouldForceUpdate: boolean;
+  rolloutPercentage: number;
+  isEnabled: boolean;
+  isRollback: boolean;
+  downloadCount: number;
+  createdAt: string;
+}
+
+export interface AppointmentCustomerStat {
+  customerId: string;
+  fullName: string;
+  avatar: string | null;
+  totalBookings: number;
+  completedVisits: number;
+  cancelledCount: number;
+  noShowCount: number;
+  totalSpent: number;
+  lastVisitDate: string;
+}
+
+export interface AppointmentAnalyticsResponse {
+  monthlySummary: {
+    month: string;
+    totalAppointments: number;
+    uniqueCustomers: number;
+    completedCount: number;
+    cancelledCount: number;
+    noShowCount: number;
+    totalRevenue: number;
+    repeatCustomerCount: number;
+  };
+  customers: AppointmentCustomerStat[];
 }
 

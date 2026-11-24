@@ -17,12 +17,13 @@ import {
 import { Modal } from '../../components/Modal';
 import { useToast } from '../../context/ToastContext';
 import api from '../../lib/api';
-import { Ad, AdStats, AdStatus } from '../../lib/types';
+import { Ad, AdPackage, AdScope, AdStats, AdStatus } from '../../lib/types';
 
 export default function AdsPage() {
   const { showToast } = useToast();
 
   const [ads, setAds] = useState<Ad[]>([]);
+  const [packages, setPackages] = useState<AdPackage[]>([]);
   const [stats, setStats] = useState<AdStats | null>(null);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -48,9 +49,10 @@ export default function AdsPage() {
   const fetchAds = async () => {
     setLoading(true);
     try {
-      const [adsRes, statsRes] = await Promise.allSettled([
+      const [adsRes, statsRes, pkgRes] = await Promise.allSettled([
         api.getAds({ page, limit: 20, status: statusFilter || undefined }),
         api.getAdStats(),
+        api.getAdPackagesAdmin(),
       ]);
 
       if (adsRes.status === 'fulfilled') {
@@ -59,6 +61,9 @@ export default function AdsPage() {
       }
       if (statsRes.status === 'fulfilled') {
         setStats(statsRes.value);
+      }
+      if (pkgRes.status === 'fulfilled') {
+        setPackages(pkgRes.value || []);
       }
     } catch (err: any) {
       showToast(err.message || 'Reklamlar yüklenemedi.', 'error');
@@ -162,6 +167,26 @@ export default function AdsPage() {
     }
   };
 
+  const handleApproveAd = async (ad: Ad) => {
+    try {
+      await api.approveAd(ad.id);
+      showToast(`'${ad.title}' reklamı onaylandı ve yayına alındı.`, 'success');
+      fetchAds();
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Onaylama başarısız.', 'error');
+    }
+  };
+
+  const togglePackageStatus = async (pkg: AdPackage) => {
+    try {
+      await api.updateAdPackage(pkg.id, { isActive: !pkg.isActive });
+      showToast(`Paket '${pkg.name}' ${!pkg.isActive ? 'aktif' : 'pasif'} yapıldı.`, 'success');
+      fetchAds();
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Paket güncellenemedi.', 'error');
+    }
+  };
+
   return (
     <div>
       {/* Page Header */}
@@ -229,15 +254,15 @@ export default function AdsPage() {
       </div>
 
       {/* Ads Table */}
-      <div className="glass-card" style={{ overflow: 'hidden' }}>
+      <div className="glass-card" style={{ overflow: 'hidden', marginBottom: 24 }}>
         <div className="table-container">
           <table className="data-table">
             <thead>
               <tr>
                 <th>Kampanya / Başlık</th>
-                <th>Tür</th>
+                <th>Kapsam & Katman</th>
                 <th>Durum</th>
-                <th>Gösterim</th>
+                <th>Gösterim / Kota</th>
                 <th>Tıklama</th>
                 <th>Hedef Bağlantı</th>
                 <th style={{ textAlign: 'right' }}>İşlemler</th>
@@ -269,33 +294,70 @@ export default function AdsPage() {
                       </div>
                     </td>
                     <td>
-                      <span className="badge badge-neutral">{(ad.mediaType || ad.type || 'IMAGE').toUpperCase()}</span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <span className="badge badge-info" style={{ width: 'fit-content' }}>
+                          {ad.scope === 'regional' ? `Bölgesel (${ad.city || 'Şehir'})` : 'Ulusal (Türkiye)'}
+                        </span>
+                        <span className={`badge ${ad.isFreeTier ? 'badge-warning' : 'badge-neutral'}`} style={{ width: 'fit-content' }}>
+                          {ad.isFreeTier ? 'Ücretsiz Hak (500)' : (ad.mediaType || ad.type || 'IMAGE').toUpperCase()}
+                        </span>
+                      </div>
                     </td>
                     <td>
                       <span
                         className={`badge ${
                           ad.status === 'active'
                             ? 'badge-success'
-                            : ad.status === 'paused'
+                            : ad.status === 'pending_review' || ad.status === 'paused'
                             ? 'badge-warning'
                             : 'badge-neutral'
                         }`}
                       >
-                        {ad.status}
+                        {ad.status === 'pending_review' ? 'Onay Bekliyor' : ad.status}
                       </span>
                     </td>
                     <td>
-                      <span style={{ fontWeight: 600 }}>{ad.impressions ?? ad.impressionCount ?? 0}</span>
+                      {(() => {
+                        const used = ad.impressions ?? ad.impressionCount ?? 0;
+                        const max = ad.maxImpressions ?? 0;
+                        const pct = max > 0 ? Math.min(100, Math.round((used / max) * 100)) : 0;
+                        const togglePackageStatus = async (pkg: AdPackage) => {
+    try {
+      await api.updateAdPackage(pkg.id, { isActive: !pkg.isActive });
+      showToast(`Paket '${pkg.name}' ${!pkg.isActive ? 'aktif' : 'pasif'} yapıldı.`, 'success');
+      fetchAds();
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Paket güncellenemedi.', 'error');
+    }
+  };
+
+  return (
+                          <div style={{ minWidth: 110 }}>
+                            <span style={{ fontWeight: 600 }}>
+                              {used.toLocaleString('tr-TR')}
+                              {max > 0 ? ` / ${max.toLocaleString('tr-TR')}` : ''}
+                            </span>
+                            {max > 0 && (
+                              <div style={{ height: 4, background: 'rgba(255,255,255,0.1)', borderRadius: 2, marginTop: 4, overflow: 'hidden' }}>
+                                <div style={{ width: `${pct}%`, height: '100%', background: pct >= 90 ? '#ef4444' : '#10b981' }} />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td>
                       <span style={{ fontWeight: 600, color: '#818cf8' }}>{ad.clicks ?? ad.clickCount ?? 0}</span>
                     </td>
                     <td>
-                      {(ad.targetUrl || ad.linkUrl) ? (
+                      {(() => {
+                        const rawUrl = ad.targetUrl || ad.linkUrl;
+                        const isSafeUrl = typeof rawUrl === 'string' && /^https?:\/\//i.test(rawUrl);
+                        return isSafeUrl ? (
                         <a
-                          href={ad.targetUrl || ad.linkUrl}
+                          href={rawUrl}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           style={{
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -309,10 +371,20 @@ export default function AdsPage() {
                         </a>
                       ) : (
                         <span style={{ color: 'var(--text-dim)' }}>-</span>
-                      )}
+                      );
+                      })()}
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'inline-flex', gap: 6 }}>
+                        {ad.status === 'pending_review' && (
+                          <button
+                            onClick={() => handleApproveAd(ad)}
+                            className="btn btn-primary btn-sm"
+                            title="Onayla ve Yayınla"
+                          >
+                            Onayla
+                          </button>
+                        )}
                         <button
                           onClick={() => toggleAdStatus(ad)}
                           className="btn btn-secondary btn-sm"
@@ -335,6 +407,74 @@ export default function AdsPage() {
                           <Trash2 size={13} />
                         </button>
                       </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Reklam Paketleri (İşletme Tarifeleri) */}
+      <div className="glass-card" style={{ overflow: 'hidden', marginBottom: 24 }}>
+        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <h2 style={{ fontSize: 16, fontWeight: 700, color: '#fff' }}>İşletme Reklam Paketleri</h2>
+            <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+              İlk ücretsiz 1 hafta / 500 görüntülenme hakkı dolan işletmelerin seçeceği ücretli paketler
+            </p>
+          </div>
+        </div>
+        <div className="table-container">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Paket Adı</th>
+                <th>Kapsam</th>
+                <th>Süre</th>
+                <th>Görüntülenme Kotası</th>
+                <th>Fiyat</th>
+                <th>Durum</th>
+                <th style={{ textAlign: 'right' }}>İşlem</th>
+              </tr>
+            </thead>
+            <tbody>
+              {packages.length === 0 ? (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: '24px 0', color: 'var(--text-dim)' }}>
+                    Henüz tanımlı reklam paketi bulunmuyor.
+                  </td>
+                </tr>
+              ) : (
+                packages.map((pkg) => (
+                  <tr key={pkg.id}>
+                    <td>
+                      <p style={{ fontWeight: 600, color: '#fff' }}>{pkg.name}</p>
+                      <p style={{ fontSize: 12, color: 'var(--text-dim)' }}>{pkg.description}</p>
+                    </td>
+                    <td>
+                      <span className="badge badge-info">
+                        {pkg.scope === 'national' ? 'Ulusal (Türkiye)' : 'Bölgesel (Şehir)'}
+                      </span>
+                    </td>
+                    <td>{pkg.durationDays} Gün</td>
+                    <td>{pkg.maxImpressions.toLocaleString('tr-TR')}</td>
+                    <td style={{ fontWeight: 700, color: '#34d399' }}>
+                      {Number(pkg.price).toLocaleString('tr-TR')} {pkg.currency}
+                    </td>
+                    <td>
+                      <span className={`badge ${pkg.isActive ? 'badge-success' : 'badge-neutral'}`}>
+                        {pkg.isActive ? 'Aktif' : 'Pasif'}
+                      </span>
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <button
+                        onClick={() => togglePackageStatus(pkg)}
+                        className="btn btn-secondary btn-sm"
+                      >
+                        {pkg.isActive ? 'Pasif Yap' : 'Aktif Yap'}
+                      </button>
                     </td>
                   </tr>
                 ))

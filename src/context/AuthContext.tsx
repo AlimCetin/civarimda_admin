@@ -1,9 +1,11 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { User } from '../lib/types';
 import api from '../lib/api';
+
+const ALLOWED_ADMIN_ROLES = ['admin', 'super_admin', 'moderator'];
 
 interface AuthContextType {
   user: User | null;
@@ -20,29 +22,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
-  const pathname = usePathname();
 
   useEffect(() => {
     const initAuth = async () => {
       try {
-        const storedUser = localStorage.getItem('civarimda_admin_user');
         const token = localStorage.getItem('civarimda_admin_token');
-
-        if (token && storedUser) {
-          const parsed = JSON.parse(storedUser);
-          setUser(parsed);
-
-          // Verify token silently
-          try {
-            const freshUser = await api.getMe();
-            setUser(freshUser);
-            localStorage.setItem('civarimda_admin_user', JSON.stringify(freshUser));
-          } catch (e) {
-            console.warn('Silent token verification failed, using cached session');
-          }
+        if (!token) {
+          setUser(null);
+          return;
         }
-      } catch (err) {
-        console.error('Auth initialization error:', err);
+
+        // Oturumu yerel önbelleğe güvenerek değil, sunucudan teyit ederek başlat
+        const freshUser = await api.getMe();
+        if (!ALLOWED_ADMIN_ROLES.includes(freshUser.role)) {
+          api.removeToken();
+          setUser(null);
+          return;
+        }
+
+        setUser(freshUser);
+        localStorage.setItem('civarimda_admin_user', JSON.stringify(freshUser));
+      } catch {
+        api.removeToken();
+        setUser(null);
       } finally {
         setLoading(false);
       }
@@ -51,36 +53,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     initAuth();
   }, []);
 
-  const login = async (email: string, pass: string) => {
+  const login = useCallback(async (email: string, pass: string) => {
     const res = await api.login(email, pass);
-    if (!['admin', 'super_admin', 'moderator'].includes(res.user.role)) {
+    if (!ALLOWED_ADMIN_ROLES.includes(res.user.role)) {
       api.removeToken();
       throw new Error('Erişim reddedildi: Bu panele sadece yöneticiler giriş yapabilir.');
     }
     setUser(res.user);
     router.push('/');
-  };
+  }, [router]);
 
-  const logout = () => {
+  const logout = useCallback(() => {
     api.removeToken();
     setUser(null);
     router.push('/login');
-  };
+  }, [router]);
 
-  const isAuthenticated = !!user;
-  const isAdmin = ['admin', 'super_admin'].includes(user?.role || '');
+  const value = useMemo<AuthContextType>(() => ({
+    user,
+    loading,
+    login,
+    logout,
+    isAuthenticated: !!user,
+    isAdmin: ['admin', 'super_admin'].includes(user?.role || ''),
+  }), [user, loading, login, logout]);
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        loading,
-        login,
-        logout,
-        isAuthenticated,
-        isAdmin,
-      }}
-    >
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

@@ -63,6 +63,13 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
       upstreamHeaders['Authorization'] = authHeader;
     }
 
+    const clientIp =
+      req.headers.get('cf-connecting-ip') ||
+      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+    if (clientIp) {
+      upstreamHeaders['X-Forwarded-For'] = clientIp;
+    }
+
     let body: string | undefined = undefined;
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       try {

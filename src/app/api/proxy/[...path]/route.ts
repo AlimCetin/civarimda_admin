@@ -7,6 +7,8 @@ const DEFAULT_BACKEND = process.env.BACKEND_API_URL || 'https://civarimda.onrend
  */
 const ALLOWED_ORIGINS = new Set<string>([
   'https://civarimda.onrender.com',
+  'https://civarimda.com.tr',
+  'https://www.civarimda.com.tr',
   'http://localhost:3000',
   'http://127.0.0.1:3000',
 ]);
@@ -70,11 +72,14 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
       upstreamHeaders['X-Forwarded-For'] = clientIp;
     }
 
-    let body: string | undefined = undefined;
+    let body: ArrayBuffer | undefined = undefined;
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       try {
-        const text = await req.text();
-        if (text) body = text;
+        // Binary/multipart yüklemeleri (.zip, .hbc, .bundle, görsel) bozmamak için ArrayBuffer kullan
+        const rawBuf = await req.arrayBuffer();
+        if (rawBuf.byteLength > 0) {
+          body = rawBuf;
+        }
       } catch {
         // Gövde yoksa undefined olarak devam et
       }

@@ -6,9 +6,15 @@ import {
   Ad,
   AdPackage,
   AdStats,
+  FreeAdPolicy,
   RegionalNews,
   NewsCategory,
   NewsScope,
+  NewsSourceItem,
+  ConfessionStatus,
+  AdminConfessionItem,
+  ReferralAdminOverview,
+  ReferralRewardAdminItem,
   ActivityLog,
   PaginatedResponse,
   SystemHealth,
@@ -30,6 +36,8 @@ import {
   AppointmentAnalyticsResponse,
   AppVersionItem,
   OtaReleaseItem,
+  SecurityEventType,
+  SecurityLogsResponse,
 } from './types';
 
 const DEFAULT_API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://civarimda.onrender.com/api';
@@ -149,6 +157,18 @@ class ApiClient {
     return this.request<User>('/users/me');
   }
 
+  async logout(): Promise<void> {
+    try {
+      if (this.getToken()) {
+        await this.request('/auth/logout', { method: 'POST' });
+      }
+    } catch {
+      // Sunucu hatası olsa bile yerel token'ı mutlaka temizle
+    } finally {
+      this.removeToken();
+    }
+  }
+
   // --- Health ---
   async getHealth(): Promise<SystemHealth> {
     try {
@@ -248,6 +268,28 @@ class ApiClient {
     });
   }
 
+  async unlockUser(id: string): Promise<any> {
+    return this.request(`/admin/users/${id}/unlock`, {
+      method: 'POST',
+    });
+  }
+
+  async getSecurityLogs(params: {
+    page?: number;
+    limit?: number;
+    eventType?: SecurityEventType | '';
+    email?: string;
+    ipAddress?: string;
+  }): Promise<SecurityLogsResponse> {
+    const query = new URLSearchParams();
+    if (params.page) query.append('page', params.page.toString());
+    if (params.limit) query.append('limit', params.limit.toString());
+    if (params.eventType) query.append('eventType', params.eventType);
+    if (params.email) query.append('email', params.email);
+    if (params.ipAddress) query.append('ipAddress', params.ipAddress);
+    return this.request<SecurityLogsResponse>(`/admin/security-logs?${query.toString()}`);
+  }
+
   async warnUser(id: string, reason?: string): Promise<any> {
     return this.request(`/admin/users/${id}/warn`, {
       method: 'POST',
@@ -340,12 +382,33 @@ class ApiClient {
     return this.request<AdStats>(`/ads/statistics${query}`);
   }
 
+  async getFreeAdPolicy(): Promise<FreeAdPolicy> {
+    return this.request<FreeAdPolicy>('/ads/free-tier-policy');
+  }
+
+  async updateFreeAdPolicy(data: Partial<FreeAdPolicy>): Promise<FreeAdPolicy> {
+    return this.request<FreeAdPolicy>('/ads/free-tier-policy', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
   async createAd(data: Partial<Ad>): Promise<Ad> {
-    const payload = {
-      ...data,
+    const payload: Record<string, any> = {
+      title: data.title,
       type: data.type || data.mediaType || 'image',
+      mediaUrl: data.mediaUrl,
       linkUrl: data.linkUrl || data.targetUrl || '',
+      description: data.description || '',
+      scope: data.scope || 'national',
+      city: data.scope === 'regional' ? data.city || '' : null,
+      status: data.status || 'active',
+      startDate: data.startDate,
+      endDate: data.endDate,
     };
+    if (data.maxImpressions !== undefined) payload.maxImpressions = data.maxImpressions;
+    if (data.budget !== undefined) payload.budget = data.budget;
+
     const res = await this.request<any>('/ads', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -354,11 +417,24 @@ class ApiClient {
   }
 
   async updateAd(id: string, data: Partial<Ad>): Promise<Ad> {
-    const payload = {
-      ...data,
-      type: data.type || data.mediaType || undefined,
-      linkUrl: data.linkUrl || data.targetUrl || undefined,
-    };
+    const payload: Record<string, any> = {};
+    if (data.title !== undefined) payload.title = data.title;
+    if (data.type !== undefined || data.mediaType !== undefined) {
+      payload.type = data.type || data.mediaType;
+    }
+    if (data.mediaUrl !== undefined) payload.mediaUrl = data.mediaUrl;
+    if (data.linkUrl !== undefined || data.targetUrl !== undefined) {
+      payload.linkUrl = data.linkUrl || data.targetUrl;
+    }
+    if (data.description !== undefined) payload.description = data.description;
+    if (data.scope !== undefined) payload.scope = data.scope;
+    if (data.city !== undefined) payload.city = data.scope === 'national' ? null : data.city;
+    if (data.status !== undefined) payload.status = data.status;
+    if (data.startDate !== undefined) payload.startDate = data.startDate;
+    if (data.endDate !== undefined) payload.endDate = data.endDate;
+    if (data.maxImpressions !== undefined) payload.maxImpressions = data.maxImpressions;
+    if (data.budget !== undefined) payload.budget = data.budget;
+
     const res = await this.request<any>(`/ads/${id}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
@@ -480,6 +556,12 @@ class ApiClient {
     return this.request<StorageQuotaStatus>('/admin/storage-quota');
   }
 
+  async syncStorageQuota(): Promise<StorageQuotaStatus> {
+    return this.request<StorageQuotaStatus>('/admin/storage-quota/sync', {
+      method: 'POST',
+    });
+  }
+
   // --- Geri Bildirimler & Değerlendirmeler (Feedback) ---
   async getFeedbacks(params: { status?: string; type?: string } = {}): Promise<Feedback[]> {
     const query = new URLSearchParams();
@@ -535,6 +617,92 @@ class ApiClient {
 
   async deleteNews(id: string): Promise<{ success: boolean }> {
     return this.request(`/news/${id}`, { method: 'DELETE' });
+  }
+
+  async getNewsSources(): Promise<NewsSourceItem[]> {
+    return this.request<NewsSourceItem[]>('/news/sources');
+  }
+
+  async createNewsSource(data: {
+    name: string;
+    feedUrl: string;
+    scope: NewsScope;
+    city?: string;
+    category?: NewsCategory;
+  }): Promise<NewsSourceItem> {
+    return this.request<NewsSourceItem>('/news/sources', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteNewsSource(id: string): Promise<{ success: boolean }> {
+    return this.request(`/news/sources/${id}`, { method: 'DELETE' });
+  }
+
+  async scrapeNewsNow(city?: string): Promise<{
+    inserted: number;
+    skipped: number;
+    sourcesProcessed: number;
+  }> {
+    return this.request('/news/scrape-now', {
+      method: 'POST',
+      body: JSON.stringify(city ? { city } : {}),
+    });
+  }
+
+  // --- İtiraf Moderasyonu (Confessions) ---
+  async getAdminConfessions(params: {
+    status?: ConfessionStatus;
+    city?: string;
+    page?: number;
+    limit?: number;
+  } = {}): Promise<{
+    items: AdminConfessionItem[];
+    pagination: { page: number; limit: number; total: number; hasMore: boolean };
+  }> {
+    const query = new URLSearchParams();
+    if (params.status) query.append('status', params.status);
+    if (params.city) query.append('city', params.city);
+    if (params.page) query.append('page', String(params.page));
+    if (params.limit) query.append('limit', String(params.limit));
+    return this.request(`/confessions/admin/all?${query.toString()}`);
+  }
+
+  async updateAdminConfessionStatus(
+    id: string,
+    status: ConfessionStatus,
+  ): Promise<AdminConfessionItem> {
+    return this.request<AdminConfessionItem>(`/confessions/admin/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+  }
+
+  // --- İşletme QR Kod & Referans Sistemi (Referrals) ---
+  async getReferralsAdminOverview(): Promise<ReferralAdminOverview> {
+    return this.request<ReferralAdminOverview>('/referrals/admin/overview');
+  }
+
+  async updateReferralThreshold(threshold: number): Promise<{ threshold: number }> {
+    return this.request<{ threshold: number }>('/referrals/admin/threshold', {
+      method: 'PUT',
+      body: JSON.stringify({ threshold }),
+    });
+  }
+
+  async updateReferralReward(
+    id: string,
+    patch: {
+      status?: 'granted' | 'pending_payout' | 'paid';
+      rewardType?: 'free_ad_credit' | 'cash_payout';
+      note?: string;
+    },
+  ): Promise<ReferralRewardAdminItem> {
+    return this.request<ReferralRewardAdminItem>(`/referrals/admin/rewards/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
   }
 
   // --- Reklam Paketleri Yönetimi (Ad Packages) ---
@@ -703,6 +871,10 @@ class ApiClient {
 
   async rollbackOtaRelease(id: string): Promise<{ disabledId: string; restoredId: string | null }> {
     return this.request(`/admin/ota/${id}/rollback`, { method: 'POST' });
+  }
+
+  async deleteOtaRelease(id: string): Promise<{ success: boolean }> {
+    return this.request(`/admin/ota/${id}`, { method: 'DELETE' });
   }
 }
 

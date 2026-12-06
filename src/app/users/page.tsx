@@ -14,6 +14,8 @@ import {
   ChevronRight,
   RefreshCw,
   MoreVertical,
+  Unlock,
+  Store,
 } from 'lucide-react';
 import { Modal } from '../../components/Modal';
 import { useToast } from '../../context/ToastContext';
@@ -60,7 +62,7 @@ export default function UsersPage() {
       });
 
       setUsers(res.users || res.data || []);
-      setTotal(res.total || 0);
+      setTotal(res.total ?? res.pagination?.total ?? 0);
     } catch (err: any) {
       showToast(err.message || 'Kullanıcılar yüklenemedi.', 'error');
     } finally {
@@ -126,6 +128,18 @@ export default function UsersPage() {
       fetchUsers();
     } catch (err: any) {
       showToast(err.message || 'Yasak kaldırma işlemi başarısız.', 'error');
+    }
+  };
+
+  // --- Unlock Account Action ---
+  const handleUnlock = async (u: User) => {
+    if (!confirm(`${u.fullName} kullanıcısının hatalı giriş kilidini kaldırmak istediğinize emin misiniz?`)) return;
+    try {
+      await api.unlockUser(u.id);
+      showToast(`${u.fullName} hesabının kilidi kaldırıldı.`, 'success');
+      fetchUsers();
+    } catch (err: any) {
+      showToast(err.message || 'Kilit kaldırma işlemi başarısız.', 'error');
     }
   };
 
@@ -322,11 +336,19 @@ export default function UsersPage() {
                             {u.fullName?.charAt(0) || 'U'}
                           </div>
                           <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                               <span style={{ fontWeight: 600, color: '#fff' }}>{u.fullName}</span>
                               {u.isVerified && <CheckCircle2 size={13} color="#38bdf8" />}
+                              {u.isBusiness && (
+                                <span className="badge badge-info" style={{ fontSize: 10, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                                  <Store size={10} />
+                                  {u.businessName || 'İşletme'}
+                                </span>
+                              )}
                             </div>
-                            <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>{u.bio ? u.bio.slice(0, 30) : 'Biyografi yok'}</span>
+                            <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+                              {u.email || (u.bio ? u.bio.slice(0, 30) : 'Biyografi yok')}
+                            </span>
                           </div>
                         </div>
                       </td>
@@ -366,13 +388,20 @@ export default function UsersPage() {
 
                       {/* Status */}
                       <td>
-                        {isBanned ? (
-                          <span className="badge badge-danger">
-                            {u.isPermanentlyBanned ? 'Kalıcı Ban' : 'Süreli Ban'}
-                          </span>
-                        ) : (
-                          <span className="badge badge-success">Aktif</span>
-                        )}
+                        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                          {isBanned ? (
+                            <span className="badge badge-danger">
+                              {u.isPermanentlyBanned ? 'Kalıcı Ban' : 'Süreli Ban'}
+                            </span>
+                          ) : (
+                            <span className="badge badge-success">Aktif</span>
+                          )}
+                          {u.isLocked && (
+                            <span className="badge badge-warning" title={`Hatalı deneme: ${u.failedLoginAttempts || 0}`}>
+                              🔒 Kilitli ({u.failedLoginAttempts || 0})
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* Warnings */}
@@ -397,7 +426,17 @@ export default function UsersPage() {
 
                       {/* Actions */}
                       <td style={{ textAlign: 'right' }}>
-                        <div style={{ display: 'inline-flex', gap: 6 }}>
+                        <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                          {u.isLocked && (
+                            <button
+                              onClick={() => handleUnlock(u)}
+                              className="btn btn-success btn-sm"
+                              title="Hatalı Giriş Kilidini Aç"
+                            >
+                              <Unlock size={13} />
+                              <span>Kilidi Aç</span>
+                            </button>
+                          )}
                           {isBanned ? (
                             <button
                               onClick={() => handleUnban(u)}

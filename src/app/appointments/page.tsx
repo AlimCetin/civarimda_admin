@@ -8,6 +8,7 @@ import {
   Check,
   CheckCheck,
   X,
+  UserX,
   ListOrdered,
 } from 'lucide-react';
 import { Modal } from '../../components/Modal';
@@ -30,6 +31,9 @@ export default function AppointmentsPage() {
   });
   const [statusFilter, setStatusFilter] = useState<AppointmentStatus | ''>('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [totalFiltered, setTotalFiltered] = useState(0);
   const [loading, setLoading] = useState(true);
   const [priceListBizName, setPriceListBizName] = useState('');
   const [priceList, setPriceList] = useState<Array<{ id: string; name: string; description: string; durationMinutes: number; price: number; currency: string }>>([]);
@@ -53,19 +57,22 @@ export default function AppointmentsPage() {
         api.getAdminAppointments({
           status: statusFilter || undefined,
           search: searchTerm.trim() || undefined,
-          limit: 50,
+          page,
+          limit: 25,
         }),
         api.getAdminAppointmentAnalytics(selectedMonth),
       ]);
       setItems(res.items || []);
       if (res.stats) setStats(res.stats);
+      setHasMore(Boolean(res.pagination?.hasMore));
+      setTotalFiltered(Number(res.pagination?.total || 0));
       setAnalytics(analyticsRes);
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : 'Randevular yüklenemedi.', 'error');
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, searchTerm, selectedMonth, showToast]);
+  }, [statusFilter, searchTerm, selectedMonth, page, showToast]);
 
   useEffect(() => {
     fetchAppointments();
@@ -255,6 +262,13 @@ export default function AppointmentsPage() {
                               <CheckCheck size={13} />
                             </button>
                             <button
+                              onClick={() => handleStatusChange(item.id, 'no_show')}
+                              className="btn btn-secondary btn-sm"
+                              title="Gelmedi (No-Show)"
+                            >
+                              <UserX size={13} />
+                            </button>
+                            <button
                               onClick={() => handleStatusChange(item.id, 'cancelled')}
                               className="btn btn-danger btn-sm"
                               title="İptal Et"
@@ -270,6 +284,35 @@ export default function AppointmentsPage() {
               )}
             </tbody>
           </table>
+        </div>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            padding: '12px 16px',
+            borderTop: '1px solid var(--border-subtle)',
+            fontSize: 12,
+            color: 'var(--text-muted)',
+          }}
+        >
+          <span>Toplam {totalFiltered} randevu • Sayfa {page}</span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={page <= 1 || loading}
+              className="btn btn-secondary btn-sm"
+            >
+              Önceki
+            </button>
+            <button
+              onClick={() => setPage((p) => p + 1)}
+              disabled={!hasMore || loading}
+              className="btn btn-secondary btn-sm"
+            >
+              Sonraki
+            </button>
+          </div>
         </div>
       </div>
 

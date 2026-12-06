@@ -12,22 +12,30 @@ import {
   Globe,
   MapPin,
   AlertOctagon,
+  Rss,
+  ExternalLink,
+  Sparkles,
 } from 'lucide-react';
 import { Modal } from '../../components/Modal';
 import { useToast } from '../../context/ToastContext';
 import api from '../../lib/api';
-import { NewsCategory, NewsScope, RegionalNews } from '../../lib/types';
+import { NewsCategory, NewsScope, NewsSourceItem, RegionalNews } from '../../lib/types';
 
 export default function NewsPage() {
   const { showToast } = useToast();
 
   const [items, setItems] = useState<RegionalNews[]>([]);
+  const [sources, setSources] = useState<NewsSourceItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [scraping, setScraping] = useState(false);
+  const [scrapeCity, setScrapeCity] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [scopeFilter, setScopeFilter] = useState<NewsScope | ''>('');
   const [categoryFilter, setCategoryFilter] = useState<NewsCategory | ''>('');
+  const [showSourcesPanel, setShowSourcesPanel] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isSourceModalOpen, setIsSourceModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<RegionalNews | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<RegionalNews | null>(null);
   const [saving, setSaving] = useState(false);
@@ -43,16 +51,27 @@ export default function NewsPage() {
   const [formIsActive, setFormIsActive] = useState(true);
   const [formExpiresAt, setFormExpiresAt] = useState('');
 
+  // RSS Kaynak Formu
+  const [srcName, setSrcName] = useState('');
+  const [srcUrl, setSrcUrl] = useState('');
+  const [srcScope, setSrcScope] = useState<NewsScope>('national');
+  const [srcCity, setSrcCity] = useState('');
+  const [srcCategory, setSrcCategory] = useState<NewsCategory>('news');
+
   const fetchNews = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await api.getNews({
-        scope: scopeFilter || undefined,
-        category: categoryFilter || undefined,
-        includeInactive: true,
-        limit: 50,
-      });
+      const [res, srcList] = await Promise.all([
+        api.getNews({
+          scope: scopeFilter || undefined,
+          category: categoryFilter || undefined,
+          includeInactive: true,
+          limit: 80,
+        }),
+        api.getNewsSources().catch(() => []),
+      ]);
       setItems(res.items || []);
+      setSources(srcList || []);
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : 'Haberler yüklenemedi.', 'error');
     } finally {
@@ -71,9 +90,60 @@ export default function NewsPage() {
       (item) =>
         item.title.toLowerCase().includes(q) ||
         item.summary.toLowerCase().includes(q) ||
-        (item.city || '').toLowerCase().includes(q),
+        (item.city || '').toLowerCase().includes(q) ||
+        (item.sourceName || '').toLowerCase().includes(q),
     );
   }, [items, searchTerm]);
+
+  const handleScrapeNow = async () => {
+    setScraping(true);
+    try {
+      const res = await api.scrapeNewsNow(scrapeCity.trim() || undefined);
+      showToast(
+        `Web taraması tamamlandı: ${res.sourcesProcessed} kaynak tarandı, ${res.inserted} yeni haber eklendi (${res.skipped} mükerrer atlandı).`,
+        'success',
+      );
+      await fetchNews();
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Web taraması başarısız.', 'error');
+    } finally {
+      setScraping(false);
+    }
+  };
+
+  const handleCreateSource = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await api.createNewsSource({
+        name: srcName.trim(),
+        feedUrl: srcUrl.trim(),
+        scope: srcScope,
+        city: srcScope === 'regional' ? srcCity.trim() || undefined : undefined,
+        category: srcCategory,
+      });
+      showToast('RSS / web haber kaynağı eklendi.', 'success');
+      setIsSourceModalOpen(false);
+      setSrcName('');
+      setSrcUrl('');
+      setSrcCity('');
+      await fetchNews();
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Kaynak eklenemedi.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteSource = async (id: string) => {
+    try {
+      await api.deleteNewsSource(id);
+      showToast('Haber kaynağı silindi.', 'success');
+      await fetchNews();
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Kaynak silinemedi.', 'error');
+    }
+  };
 
   const openCreateModal = () => {
     setEditingItem(null);
@@ -166,27 +236,148 @@ export default function NewsPage() {
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
         <div>
           <h1 style={{ fontSize: 24, fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: 10 }}>
             <Newspaper size={24} color="#38bdf8" />
-            <span>Bölgesel Haberler ve Önemli Duyurular</span>
+            <span>Bölgesel Haberler ve Otomatik Web Tarama</span>
           </h1>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
-            Şehir bazlı yerel haberleri ve Türkiye geneli önemli duyuruları yönetin
+            Web/RSS kaynaklarından saatlik otomatik haber taramasını ve acil/yerel duyuruları yönetin
           </p>
         </div>
-        <button onClick={openCreateModal} className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Plus size={16} />
-          <span>Yeni Haber / Duyuru</span>
-        </button>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button
+            onClick={() => setShowSourcesPanel((v) => !v)}
+            className="btn btn-secondary"
+            style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+          >
+            <Rss size={16} />
+            <span>RSS Kaynakları ({sources.length})</span>
+          </button>
+          <button onClick={openCreateModal} className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Plus size={16} />
+            <span>Manuel Duyuru Ekle</span>
+          </button>
+        </div>
       </div>
 
+      {/* Otomatik Web Tarama Çubuğu */}
+      <div
+        className="glass-card"
+        style={{
+          padding: 16,
+          marginBottom: 20,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 12,
+          borderColor: 'rgba(56, 189, 248, 0.3)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <Sparkles size={20} color="#38bdf8" />
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>
+              Otomatik Web / Google News TR Tarayıcı (Saatlik Aktif)
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              Şehir adı yazarak anında o ilin güncel haberlerini veya boş bırakarak tüm aktif kaynakları tarayın
+            </div>
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <input
+            type="text"
+            className="input-field"
+            style={{ width: 190 }}
+            placeholder="Şehir (örn: İzmir) — opsiyonel"
+            value={scrapeCity}
+            onChange={(e) => setScrapeCity(e.target.value)}
+          />
+          <button
+            onClick={handleScrapeNow}
+            disabled={scraping}
+            className="btn btn-primary"
+            style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}
+          >
+            <RefreshCw size={15} className={scraping ? 'animate-spin' : ''} />
+            <span>{scraping ? 'Taranıyor...' : "Web'den Şimdi Tara"}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* RSS Kaynakları Paneli */}
+      {showSourcesPanel && (
+        <div className="glass-card" style={{ padding: 18, marginBottom: 20 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <h2 style={{ fontSize: 16, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Rss size={16} color="#fbbf24" />
+              <span>Kayıtlı RSS / Web Haber Kaynakları</span>
+            </h2>
+            <button onClick={() => setIsSourceModalOpen(true)} className="btn btn-primary btn-sm" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Plus size={14} /> Kaynak Ekle
+            </button>
+          </div>
+          {sources.length === 0 ? (
+            <p style={{ fontSize: 13, color: 'var(--text-dim)' }}>Henüz tanımlı kaynak yok.</p>
+          ) : (
+            <div className="table-container">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Kaynak</th>
+                    <th>URL</th>
+                    <th>Kapsam / Şehir</th>
+                    <th>Son Tarama</th>
+                    <th style={{ textAlign: 'right' }}>Sil</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sources.map((src) => (
+                    <tr key={src.id}>
+                      <td style={{ fontWeight: 600, color: '#fff' }}>{src.name}</td>
+                      <td style={{ fontSize: 12, color: 'var(--text-muted)', maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {src.feedUrl}
+                      </td>
+                      <td>
+                        <span className="badge badge-info">
+                          {src.scope === 'national' ? 'Ulusal' : src.city || 'Bölgesel'}
+                        </span>
+                      </td>
+                      <td style={{ fontSize: 12, color: src.lastError ? '#f87171' : 'var(--text-muted)' }}>
+                        {src.lastError
+                          ? `Hata: ${src.lastError}`
+                          : src.lastFetchedAt
+                            ? new Date(src.lastFetchedAt).toLocaleString('tr-TR')
+                            : 'Henüz taranmadı'}
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <button onClick={() => handleDeleteSource(src.id)} className="btn btn-danger btn-sm">
+                          <Trash2 size={13} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* İstatistik Kartları */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, marginBottom: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 14, marginBottom: 20 }}>
         <div className="glass-card" style={{ padding: '16px 20px' }}>
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Toplam Yayın</span>
           <p style={{ fontSize: 24, fontWeight: 800, color: '#fff', marginTop: 4 }}>{items.length}</p>
+        </div>
+        <div className="glass-card" style={{ padding: '16px 20px' }}>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Otomatik Web Haberi</span>
+          <p style={{ fontSize: 24, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
+            {items.filter((i) => i.isAutoFetched).length}
+          </p>
         </div>
         <div className="glass-card" style={{ padding: '16px 20px' }}>
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Sabitlenen Duyurular</span>
@@ -210,7 +401,7 @@ export default function NewsPage() {
             type="text"
             className="input-field"
             style={{ paddingLeft: 36 }}
-            placeholder="Başlık veya şehir ara..."
+            placeholder="Başlık, şehir veya kaynak ara..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -244,7 +435,7 @@ export default function NewsPage() {
           <table className="data-table">
             <thead>
               <tr>
-                <th>Başlık</th>
+                <th>Başlık & Kaynak</th>
                 <th>Kategori</th>
                 <th>Kapsam / Şehir</th>
                 <th>Durum</th>
@@ -274,11 +465,28 @@ export default function NewsPage() {
                         {item.isPinned && <Pin size={14} color="#fbbf24" />}
                         {item.category === 'emergency' && <AlertOctagon size={14} color="#f87171" />}
                         <div>
-                          <div style={{ fontWeight: 600, color: '#fff' }}>{item.title}</div>
+                          <div style={{ fontWeight: 600, color: '#fff', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <span>{item.title}</span>
+                            {item.isAutoFetched && (
+                              <span className="badge badge-primary" style={{ fontSize: 10 }}>
+                                {item.sourceName || 'Otomatik Web'}
+                              </span>
+                            )}
+                          </div>
                           {item.summary && (
-                            <div style={{ fontSize: 12, color: 'var(--text-dim)', maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <div style={{ fontSize: 12, color: 'var(--text-dim)', maxWidth: 340, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {item.summary}
                             </div>
+                          )}
+                          {item.sourceUrl && (
+                            <a
+                              href={item.sourceUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: '#38bdf8', marginTop: 3 }}
+                            >
+                              Kaynağı Aç <ExternalLink size={11} />
+                            </a>
                           )}
                         </div>
                       </div>
@@ -301,7 +509,7 @@ export default function NewsPage() {
                       </span>
                     </td>
                     <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      {new Date(item.createdAt).toLocaleDateString('tr-TR')}
+                      {new Date(item.publishedAt || item.createdAt).toLocaleDateString('tr-TR')}
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'inline-flex', gap: 6 }}>
@@ -321,7 +529,50 @@ export default function NewsPage() {
         </div>
       </div>
 
-      {/* Ekleme / Düzenleme Modalı */}
+      {/* RSS Kaynağı Ekleme Modalı */}
+      <Modal isOpen={isSourceModalOpen} onClose={() => setIsSourceModalOpen(false)} title="Yeni RSS / Web Haber Kaynağı" maxWidth={500}>
+        <form onSubmit={handleCreateSource} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div>
+            <label className="form-label">Kaynak Adı</label>
+            <input type="text" className="input-field" placeholder="Örn: Ankara Yerel Haberleri" value={srcName} onChange={(e) => setSrcName(e.target.value)} required />
+          </div>
+          <div>
+            <label className="form-label">RSS / Atom Feed URL (HTTPS)</label>
+            <input type="url" className="input-field" placeholder="https://..." value={srcUrl} onChange={(e) => setSrcUrl(e.target.value)} required />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div>
+              <label className="form-label">Kapsam</label>
+              <select className="input-field" value={srcScope} onChange={(e) => setSrcScope(e.target.value as NewsScope)}>
+                <option value="national">Ulusal</option>
+                <option value="regional">Bölgesel</option>
+              </select>
+            </div>
+            <div>
+              <label className="form-label">Varsayılan Kategori</label>
+              <select className="input-field" value={srcCategory} onChange={(e) => setSrcCategory(e.target.value as NewsCategory)}>
+                <option value="news">Bölgesel Haber</option>
+                <option value="announcement">Önemli Duyuru</option>
+                <option value="emergency">Acil Duyuru</option>
+              </select>
+            </div>
+          </div>
+          {srcScope === 'regional' && (
+            <div>
+              <label className="form-label">Şehir</label>
+              <input type="text" className="input-field" placeholder="Örn: Ankara" value={srcCity} onChange={(e) => setSrcCity(e.target.value)} required />
+            </div>
+          )}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
+            <button type="button" onClick={() => setIsSourceModalOpen(false)} className="btn btn-secondary">İptal</button>
+            <button type="submit" disabled={saving} className="btn btn-primary">
+              {saving ? 'Kaydediliyor...' : 'Kaynağı Kaydet'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Haber Ekleme / Düzenleme Modalı */}
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
@@ -408,4 +659,3 @@ export default function NewsPage() {
     </div>
   );
 }
-

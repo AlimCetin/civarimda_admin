@@ -21,6 +21,8 @@ import {
   CalendarClock,
   Smartphone,
   Rocket,
+  QrCode,
+  MessageCircleWarning,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -34,6 +36,8 @@ export const Sidebar: React.FC = () => {
     { label: 'Kampanyalar', href: '/campaigns', icon: Tag },
     { label: 'Keşif Yerleri', href: '/places', icon: Compass },
     { label: 'Haberler & Duyurular', href: '/news', icon: Newspaper },
+    { label: 'QR & Referanslar', href: '/referrals', icon: QrCode },
+    { label: 'İtiraf Moderasyonu', href: '/confessions', icon: MessageCircleWarning },
     { label: 'Randevu Yönetimi', href: '/appointments', icon: CalendarClock },
     { label: 'Geri Bildirim & Öneri', href: '/feedback', icon: MessageSquare },
     { label: 'Şikayet & Denetim', href: '/reports', icon: AlertTriangle },

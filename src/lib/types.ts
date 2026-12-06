@@ -2,6 +2,7 @@ export type UserRole = 'user' | 'moderator' | 'admin' | 'super_admin';
 
 export interface User {
   id: string;
+  email?: string | null;
   fullName: string;
   avatar: string | null;
   bio: string;
@@ -17,6 +18,10 @@ export interface User {
   warningCount: number;
   isPermanentlyBanned: boolean;
   bannedUntil: string | null;
+  failedLoginAttempts?: number;
+  lockedUntil?: string | null;
+  isLocked?: boolean;
+  lastLoginAt?: string | null;
   followers?: string[];
   following?: string[];
   blockedUsers?: string[];
@@ -34,7 +39,7 @@ export interface DashboardStats {
 }
 
 export type ReportStatus = 'pending' | 'in_progress' | 'resolved' | 'rejected';
-export type ReportType = 'user' | 'post' | 'comment' | 'message' | 'place' | 'campaign';
+export type ReportType = 'user' | 'post' | 'comment' | 'message' | 'place' | 'campaign' | 'confession';
 export type ReportPriority = 'low' | 'medium' | 'high' | 'urgent';
 
 export interface Report {
@@ -129,12 +134,95 @@ export interface RegionalNews {
   scope: NewsScope;
   city: string | null;
   imageUrl: string | null;
+  sourceUrl?: string | null;
+  sourceName?: string | null;
+  isAutoFetched?: boolean;
+  publishedAt?: string | null;
   isPinned: boolean;
   isActive: boolean;
   publishedBy: string;
   expiresAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface NewsSourceItem {
+  id: string;
+  name: string;
+  feedUrl: string;
+  scope: NewsScope;
+  city: string | null;
+  category: NewsCategory;
+  isActive: boolean;
+  lastFetchedAt: string | null;
+  lastError: string | null;
+  fetchedCount?: number;
+  createdAt: string;
+}
+
+export type ConfessionStatus = 'active' | 'hidden_by_reports' | 'removed';
+
+export interface AdminConfessionItem {
+  id: string;
+  text: string;
+  city: string;
+  status: ConfessionStatus;
+  likeCount: number;
+  commentCount: number;
+  reportCount: number;
+  createdAt: string;
+}
+
+export interface ReferralBusinessRow {
+  id: string;
+  businessUserId: string;
+  code: string;
+  businessName: string;
+  city: string;
+  isActive: boolean;
+  scanCount: number;
+  registeredUserCount: number;
+  verifiedUserCount: number;
+  flaggedFraudCount: number;
+  rewardedMilestones: number;
+  shareUrl: string;
+  posterUrl: string;
+  progressPercent: number;
+  nextMilestone: number;
+  createdAt: string;
+}
+
+export interface ReferralRewardAdminItem {
+  id: string;
+  businessUserId: string;
+  referralCodeId: string;
+  milestoneReached: number;
+  rewardType: 'free_ad_credit' | 'cash_payout';
+  status: 'granted' | 'pending_payout' | 'paid';
+  adPurchaseId?: string | null;
+  note?: string | null;
+  createdAt: string;
+}
+
+export interface ReferralAdminOverview {
+  rewardThreshold: number;
+  publicBaseUrl: string;
+  summary: {
+    totalBusinesses: number;
+    totalScans: number;
+    totalRegistered: number;
+    totalVerified: number;
+    totalFlagged: number;
+    totalRewards: number;
+  };
+  businesses: ReferralBusinessRow[];
+  rewards: ReferralRewardAdminItem[];
+}
+
+export interface FreeAdPolicy {
+  durationDays: number;
+  maxImpressions: number;
+  limitPerBusiness: number;
 }
 
 export interface AdStats {
@@ -144,15 +232,27 @@ export interface AdStats {
   totalClicks: number;
   totalViews: number;
   ctr: number;
+  totalCTR?: number;
 }
 
 export type ActivityType =
+  | 'user_banned'
+  | 'user_unbanned'
+  | 'user_warned'
+  | 'user_unlocked'
+  | 'role_changed'
+  | 'post_deleted'
+  | 'post_hidden'
+  | 'report_resolved'
+  | 'report_rejected'
+  | 'ad_created'
+  | 'ad_updated'
+  | 'ad_deleted'
   | 'BAN_USER'
   | 'UNBAN_USER'
   | 'WARN_USER'
   | 'CHANGE_ROLE'
   | 'DELETE_POST'
-  | 'DELETE_COMMENT'
   | 'UPDATE_REPORT'
   | 'CREATE_AD'
   | 'UPDATE_AD'
@@ -161,10 +261,13 @@ export type ActivityType =
 export interface ActivityLog {
   id: string;
   adminId: string;
-  activityType: ActivityType;
+  activityType: ActivityType | string;
   targetId?: string;
+  targetUserId?: string | null;
+  targetPostId?: string | null;
   targetType?: string;
   reason?: string;
+  description?: string;
   metadata?: Record<string, any>;
   ipAddress?: string;
   createdAt: string;
@@ -172,6 +275,52 @@ export interface ActivityLog {
     id: string;
     fullName: string;
     avatar?: string;
+  };
+  targetUser?: {
+    id: string;
+    fullName: string;
+    avatar?: string;
+  } | null;
+}
+
+export type SecurityEventType =
+  | 'login_success'
+  | 'login_failed'
+  | 'account_locked'
+  | 'account_unlocked'
+  | 'ip_rate_limited'
+  | 'banned_login_attempt'
+  | 'password_changed'
+  | 'password_change_failed'
+  | 'logout'
+  | 'token_refresh_failed';
+
+export interface SecurityAuditLogItem {
+  id: string;
+  eventType: SecurityEventType;
+  userId: string | null;
+  email: string | null;
+  ipAddress: string | null;
+  userAgent: string | null;
+  reason: string | null;
+  attemptCount: number | null;
+  metadata?: Record<string, any>;
+  createdAt: string;
+}
+
+export interface SecurityLogsResponse {
+  logs: SecurityAuditLogItem[];
+  total: number;
+  summary: {
+    failedLast24h: number;
+    lockoutsLast24h: number;
+    activeLockedAccounts: number;
+  };
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    hasMore: boolean;
   };
 }
 
@@ -185,6 +334,12 @@ export interface PaginatedResponse<T> {
   page: number;
   limit: number;
   totalPages?: number;
+  pagination?: {
+    page: number;
+    limit: number;
+    total: number;
+    hasMore?: boolean;
+  };
 }
 
 export interface SystemHealth {
@@ -238,6 +393,10 @@ export interface Place {
   phone?: string;
   workingHours?: string;
   entryFee?: string;
+  priceLevel?: 'free' | 'budget' | 'moderate' | 'expensive';
+  isHiddenGem?: boolean;
+  averageRating?: number;
+  ratingCount?: number;
   latitude?: number | null;
   longitude?: number | null;
   distance?: number | null;
@@ -285,15 +444,21 @@ export interface AppSetting {
 export interface StorageQuotaStatus {
   provider: 'local' | 'r2';
   usedBytes: number;
+  mediaBytes?: number;
+  backupBytes?: number;
   quotaBytes: number;
   remainingBytes: number;
   usagePercent: number;
   fileCount: number;
   usedFormatted: string;
+  mediaFormatted?: string;
+  backupFormatted?: string;
   quotaFormatted: string;
   remainingFormatted: string;
   isWarning: boolean;
   isFull: boolean;
+  syncedWithCloudflare?: boolean;
+  lastSyncedAt?: string | null;
 }
 
 export type SystemErrorSource = 'backend' | 'mobile' | 'admin';

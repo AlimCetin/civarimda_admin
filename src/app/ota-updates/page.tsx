@@ -8,23 +8,26 @@ import {
   RotateCcw,
   ShieldCheck,
   Power,
+  Trash2,
+  Cloud,
 } from 'lucide-react';
 import { Modal } from '../../components/Modal';
 import { useToast } from '../../context/ToastContext';
 import api from '../../lib/api';
-import { OtaReleaseItem } from '../../lib/types';
+import { OtaReleaseItem, StorageQuotaStatus } from '../../lib/types';
 
 export default function OtaUpdatesPage() {
   const { showToast } = useToast();
 
   const [releases, setReleases] = useState<OtaReleaseItem[]>([]);
+  const [quota, setQuota] = useState<StorageQuotaStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   const [platform, setPlatform] = useState<'android' | 'ios'>('android');
   const [channel, setChannel] = useState<'production' | 'staging'>('production');
-  const [targetAppVersion, setTargetAppVersion] = useState('1.0.3');
+  const [targetAppVersion, setTargetAppVersion] = useState('1.0.4');
   const [rolloutPercentage, setRolloutPercentage] = useState('100');
   const [shouldForceUpdate, setShouldForceUpdate] = useState(false);
   const [releaseNotes, setReleaseNotes] = useState('');
@@ -33,8 +36,12 @@ export default function OtaUpdatesPage() {
   const fetchReleases = useCallback(async () => {
     setLoading(true);
     try {
-      const list = await api.getOtaReleases();
+      const [list, q] = await Promise.all([
+        api.getOtaReleases(),
+        api.getStorageQuota().catch(() => null),
+      ]);
       setReleases(list || []);
+      if (q) setQuota(q);
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : 'OTA sürümleri yüklenemedi.', 'error');
     } finally {
@@ -102,6 +109,19 @@ export default function OtaUpdatesPage() {
     }
   };
 
+  const handleDelete = async (item: OtaReleaseItem) => {
+    if (!window.confirm(`v${item.targetAppVersion} (${item.platform}) OTA paketini bulut depolamadan kalıcı olarak silmek istiyor musunuz?`)) {
+      return;
+    }
+    try {
+      await api.deleteOtaRelease(item.id);
+      showToast('OTA paketi ve bulut dosyası silindi, depolama kotası açıldı.', 'success');
+      await fetchReleases();
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Silinemedi.', 'error');
+    }
+  };
+
   const totalDownloads = releases.reduce((sum, r) => sum + (r.downloadCount || 0), 0);
 
   return (
@@ -146,6 +166,16 @@ export default function OtaUpdatesPage() {
             {totalDownloads.toLocaleString('tr-TR')}
           </p>
         </div>
+        {quota && (
+          <div className="glass-card" style={{ padding: '16px 20px' }}>
+            <span style={{ fontSize: 12, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 5 }}>
+              <Cloud size={13} color="#38bdf8" /> Depolama (10 GB Sınır)
+            </span>
+            <p style={{ fontSize: 18, fontWeight: 800, color: quota.isFull ? '#f87171' : quota.isWarning ? '#fbbf24' : '#34d399', marginTop: 6 }}>
+              {quota.usedFormatted} / {quota.quotaFormatted} (%{quota.usagePercent})
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Tablo */}
@@ -226,6 +256,13 @@ export default function OtaUpdatesPage() {
                             <RotateCcw size={13} />
                           </button>
                         )}
+                        <button
+                          onClick={() => handleDelete(r)}
+                          className="btn btn-secondary btn-sm"
+                          title="Kalıcı Sil & R2 Kota Aç"
+                        >
+                          <Trash2 size={13} color="#f87171" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -259,7 +296,7 @@ export default function OtaUpdatesPage() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <div>
               <label className="form-label">Hedef Uygulama Sürümü *</label>
-              <input className="input-field" value={targetAppVersion} onChange={(e) => setTargetAppVersion(e.target.value)} placeholder="1.0.3" required />
+              <input className="input-field" value={targetAppVersion} onChange={(e) => setTargetAppVersion(e.target.value)} placeholder="1.0.4" required />
             </div>
             <div>
               <label className="form-label">Dağıtım Oranı (%)</label>

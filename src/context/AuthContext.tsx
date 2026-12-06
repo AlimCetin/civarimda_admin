@@ -64,7 +64,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [router]);
 
   const logout = useCallback(() => {
-    api.removeToken();
+    void api.logout();
     setUser(null);
     router.push('/login');
   }, [router]);

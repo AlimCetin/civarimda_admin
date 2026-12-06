@@ -52,6 +52,8 @@ export default function PlacesPage() {
     phone: '',
     workingHours: '09:00 - 18:00',
     entryFee: 'Ücretsiz',
+    priceLevel: 'free' as 'free' | 'budget' | 'moderate' | 'expensive',
+    isHiddenGem: false,
     imageUrl: '',
     latitude: '',
     longitude: '',
@@ -84,6 +86,8 @@ export default function PlacesPage() {
       phone: '',
       workingHours: '09:00 - 18:00',
       entryFee: 'Ücretsiz',
+      priceLevel: 'free',
+      isHiddenGem: false,
       imageUrl: '',
       latitude: '',
       longitude: '',
@@ -102,6 +106,8 @@ export default function PlacesPage() {
       phone: item.phone || '',
       workingHours: item.workingHours || '',
       entryFee: item.entryFee || 'Ücretsiz',
+      priceLevel: item.priceLevel || 'free',
+      isHiddenGem: Boolean(item.isHiddenGem),
       imageUrl: item.imageUrl || '',
       latitude: item.latitude?.toString() || '',
       longitude: item.longitude?.toString() || '',
@@ -138,6 +144,8 @@ export default function PlacesPage() {
         phone: form.phone,
         workingHours: form.workingHours,
         entryFee: form.entryFee,
+        priceLevel: form.priceLevel,
+        isHiddenGem: form.isHiddenGem,
         imageUrl: form.imageUrl || null,
         latitude: form.latitude ? parseFloat(form.latitude) : null,
         longitude: form.longitude ? parseFloat(form.longitude) : null,
@@ -447,6 +455,37 @@ export default function PlacesPage() {
                 onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
                 placeholder="https://..."
               />
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div>
+              <label style={{ display: 'block', fontSize: 12, color: 'var(--text-dim)', marginBottom: 4 }}>Fiyat Seviyesi</label>
+              <select
+                className="input"
+                value={form.priceLevel}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    priceLevel: e.target.value as 'free' | 'budget' | 'moderate' | 'expensive',
+                  })
+                }
+              >
+                <option value="free">Ücretsiz</option>
+                <option value="budget">Ekonomik / Uygun</option>
+                <option value="moderate">Orta</option>
+                <option value="expensive">Yüksek</option>
+              </select>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', paddingTop: 18 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#fff', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={form.isHiddenGem}
+                  onChange={(e) => setForm({ ...form, isHiddenGem: e.target.checked })}
+                />
+                Gizli / Bilinmeyen Keşif Noktası
+              </label>
             </div>
           </div>
 

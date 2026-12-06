@@ -20,6 +20,7 @@ import { AppSetting, StorageQuotaStatus } from '../../lib/types';
 export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [quota, setQuota] = useState<StorageQuotaStatus | null>(null);
+  const [syncingQuota, setSyncingQuota] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
@@ -101,6 +102,20 @@ export default function SettingsPage() {
     }
   };
 
+  const handleSyncQuota = async () => {
+    try {
+      setSyncingQuota(true);
+      const fresh = await api.syncStorageQuota();
+      setQuota(fresh);
+      setSuccessMessage('Cloudflare R2 depolama kotası canlı olarak senkronize edildi.');
+      setTimeout(() => setSuccessMessage(null), 4000);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Kota senkronizasyonu başarısız.');
+    } finally {
+      setSyncingQuota(false);
+    }
+  };
+
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 400 }}>
@@ -162,14 +177,29 @@ export default function SettingsPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <Cloud size={18} color="#38bdf8" />
               <span style={{ fontWeight: 700, color: '#fff', fontSize: 15 }}>
-                Depolama Kota Kontrolü ({quota.provider === 'r2' ? 'Cloudflare R2' : 'Yerel Disk'})
+                Depolama 10 GB Kota Kontrolü ({quota.provider === 'r2' ? 'Cloudflare R2' : 'Yerel Disk'})
               </span>
+              {quota.syncedWithCloudflare && (
+                <span className="badge badge-success" style={{ fontSize: 10 }}>Canlı R2 Senkron</span>
+              )}
             </div>
-            <span style={{ fontSize: 13, fontWeight: 700, color: quota.isFull ? '#f87171' : quota.isWarning ? '#fbbf24' : '#34d399' }}>
-              {quota.usedFormatted} / {quota.quotaFormatted} ({quota.usagePercent}%)
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: quota.isFull ? '#f87171' : quota.isWarning ? '#fbbf24' : '#34d399' }}>
+                {quota.usedFormatted} / {quota.quotaFormatted} ({quota.usagePercent}%)
+              </span>
+              <button
+                type="button"
+                onClick={handleSyncQuota}
+                disabled={syncingQuota}
+                className="btn btn-secondary btn-sm"
+                style={{ display: 'flex', alignItems: 'center', gap: 5 }}
+              >
+                <RefreshCw size={13} className={syncingQuota ? 'animate-spin' : ''} />
+                <span>{syncingQuota ? 'Senkron...' : 'Canlı Senkron'}</span>
+              </button>
+            </div>
           </div>
-          <div style={{ height: 8, background: 'rgba(255,255,255,0.08)', borderRadius: 4, overflow: 'hidden', marginBottom: 8 }}>
+          <div style={{ height: 8, background: 'rgba(255,255,255,0.08)', borderRadius: 4, overflow: 'hidden', marginBottom: 10 }}>
             <div
               style={{
                 width: `${quota.usagePercent}%`,
@@ -179,9 +209,11 @@ export default function SettingsPage() {
               }}
             />
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-muted)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, fontSize: 12, color: 'var(--text-muted)' }}>
+            <span>Medya &amp; OTA: <strong style={{ color: '#fff' }}>{quota.mediaFormatted || quota.usedFormatted}</strong></span>
+            <span>DB Yedekleri (Backup Bucket): <strong style={{ color: '#fff' }}>{quota.backupFormatted || '0 B'}</strong></span>
             <span>Kalan Alan: <strong style={{ color: '#fff' }}>{quota.remainingFormatted}</strong></span>
-            <span>Toplam Dosya: <strong style={{ color: '#fff' }}>{quota.fileCount.toLocaleString('tr-TR')}</strong></span>
+            <span>Toplam Nesne: <strong style={{ color: '#fff' }}>{quota.fileCount.toLocaleString('tr-TR')}</strong></span>
           </div>
         </div>
       )}
@@ -207,7 +239,29 @@ export default function SettingsPage() {
         </p>
 
         {/* Sağlayıcı Seçimi */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, marginBottom: 24 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, marginBottom: 24 }}>
+          {/* Cloudflare R2 */}
+          <div
+            onClick={() => setSettings({ ...settings, storage_provider: 'r2' })}
+            style={{
+              padding: 16,
+              borderRadius: 12,
+              cursor: 'pointer',
+              border: `2px solid ${settings.storage_provider === 'r2' ? 'var(--primary)' : 'var(--border-subtle)'}`,
+              backgroundColor: settings.storage_provider === 'r2' ? 'rgba(56, 189, 248, 0.08)' : 'var(--bg-card)',
+              transition: 'all 0.2s',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+              <Cloud size={22} color={settings.storage_provider === 'r2' ? 'var(--primary)' : 'var(--text-dim)'} />
+              <Radio size={16} color={settings.storage_provider === 'r2' ? 'var(--primary)' : 'var(--text-dim)'} />
+            </div>
+            <h3 style={{ fontSize: 14, fontWeight: 700, color: '#fff', margin: '0 0 4px 0' }}>Cloudflare R2 (Önerilen)</h3>
+            <p style={{ fontSize: 11, color: 'var(--text-dim)', margin: 0 }}>
+              10 GB ücretsiz hesap kotası denetimli, sıfır egress ücretli nesne depolama. (.env R2_* ile yönetilir)
+            </p>
+          </div>
+
           {/* Local */}
           <div
             onClick={() => setSettings({ ...settings, storage_provider: 'local' })}

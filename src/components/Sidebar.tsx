@@ -23,6 +23,7 @@ import {
   Rocket,
   QrCode,
   MessageCircleWarning,
+  Bell,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -42,6 +43,7 @@ export const Sidebar: React.FC = () => {
     { label: 'Geri Bildirim & Öneri', href: '/feedback', icon: MessageSquare },
     { label: 'Şikayet & Denetim', href: '/reports', icon: AlertTriangle },
     { label: 'Reklam Yönetimi', href: '/ads', icon: Megaphone },
+    { label: 'Bildirimler', href: '/notifications', icon: Bell },
     { label: 'Sistem & Depolama', href: '/settings', icon: Sliders },
     { label: 'Uygulama Sürümleri', href: '/app-versions', icon: Smartphone },
     { label: 'OTA Güncellemeleri', href: '/ota-updates', icon: Rocket },

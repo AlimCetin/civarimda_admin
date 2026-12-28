@@ -567,3 +567,32 @@ export interface AppointmentAnalyticsResponse {
   customers: AppointmentCustomerStat[];
 }
 
+export type PushAudienceType = 'all' | 'city' | 'business' | 'individual' | 'single_user';
+export type PushTargetScreen = 'home' | 'discounts' | 'news' | 'appointments';
+
+export interface AdminPushStats {
+  activeDevicesCount: number;
+  androidDevicesCount: number;
+  iosDevicesCount: number;
+  totalCampaigns: number;
+  lastSentAt: string | null;
+  availableCities: string[];
+}
+
+export interface PushCampaignItem {
+  id: string;
+  title: string;
+  body: string;
+  audience: PushAudienceType;
+  targetCity: string | null;
+  targetUserId: string | null;
+  targetEmail: string | null;
+  targetScreen: PushTargetScreen;
+  totalTargetTokens: number;
+  sentCount: number;
+  failedCount: number;
+  sentByAdminId: string;
+  sentByAdminName: string;
+  createdAt: string;
+}
+

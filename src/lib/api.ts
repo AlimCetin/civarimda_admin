@@ -23,6 +23,10 @@ import {
   ReportPriority,
   AdStatus,
   ActivityType,
+  AdminPushStats,
+  PushAudienceType,
+  PushCampaignItem,
+  PushTargetScreen,
   Campaign,
   Place,
   Feedback,
@@ -875,6 +879,43 @@ class ApiClient {
 
   async deleteOtaRelease(id: string): Promise<{ success: boolean }> {
     return this.request(`/admin/ota/${id}`, { method: 'DELETE' });
+  }
+
+  // Push Notifications (Admin)
+  async getPushStats(): Promise<AdminPushStats> {
+    return this.request<AdminPushStats>('/admin/notifications/stats');
+  }
+
+  async getPushHistory(
+    page = 1,
+    limit = 20,
+  ): Promise<{ campaigns: PushCampaignItem[]; total: number; pagination: { page: number; limit: number; total: number; hasMore: boolean } }> {
+    return this.request(`/admin/notifications/history?page=${page}&limit=${limit}`);
+  }
+
+  async previewPushCount(payload: {
+    audience: PushAudienceType;
+    targetCity?: string;
+    targetEmail?: string;
+  }): Promise<{ targetUsersCount: number; targetTokensCount: number }> {
+    return this.request('/admin/notifications/preview-count', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async sendAdminPush(payload: {
+    title: string;
+    body: string;
+    audience: PushAudienceType;
+    targetCity?: string;
+    targetEmail?: string;
+    targetScreen?: PushTargetScreen;
+  }): Promise<PushCampaignItem> {
+    return this.request<PushCampaignItem>('/admin/notifications/send', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   }
 }
 

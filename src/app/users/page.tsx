@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import {
   Users,
   Search,
@@ -317,7 +318,11 @@ export default function UsersPage() {
                     <tr key={u.id}>
                       {/* Name & Avatar */}
                       <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <Link
+                          href={`/users/${u.id}`}
+                          style={{ display: 'flex', alignItems: 'center', gap: 12, textDecoration: 'none' }}
+                          title="Kullanıcı detayını ve mesajlaşmayı aç"
+                        >
                           <div
                             style={{
                               width: 36,
@@ -337,7 +342,9 @@ export default function UsersPage() {
                           </div>
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                              <span style={{ fontWeight: 600, color: '#fff' }}>{u.fullName}</span>
+                              <span style={{ fontWeight: 600, color: '#fff', textDecoration: 'underline', textDecorationColor: 'rgba(148,163,184,0.35)' }}>
+                                {u.fullName}
+                              </span>
                               {u.isVerified && <CheckCircle2 size={13} color="#38bdf8" />}
                               {u.isBusiness && (
                                 <span className="badge badge-info" style={{ fontSize: 10, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
@@ -350,7 +357,7 @@ export default function UsersPage() {
                               {u.email || (u.bio ? u.bio.slice(0, 30) : 'Biyografi yok')}
                             </span>
                           </div>
-                        </div>
+                        </Link>
                       </td>
 
                       {/* UUID */}

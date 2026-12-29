@@ -944,6 +944,23 @@ class ApiClient {
       body: JSON.stringify({ verified }),
     });
   }
+
+  async sendMessageToUser(
+    id: string,
+    payload: { title?: string; message: string },
+  ): Promise<{ sent: boolean; targetUserId: string }> {
+    return this.request(`/admin/users/${id}/message`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async deleteUser(id: string, reason?: string): Promise<{ deleted: boolean; id: string }> {
+    return this.request(`/admin/users/${id}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ reason }),
+    });
+  }
 }
 
 export const api = new ApiClient();

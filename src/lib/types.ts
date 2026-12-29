@@ -596,3 +596,41 @@ export interface PushCampaignItem {
   createdAt: string;
 }
 
+export interface AdminBusinessItem {
+  id: string;
+  fullName: string;
+  email: string;
+  avatar: string | null;
+  businessName: string;
+  businessCategory: string;
+  businessPhone: string;
+  businessCity: string;
+  businessAddress: string;
+  businessVerified: boolean;
+  isPermanentlyBanned: boolean;
+  bannedUntil: string | null;
+  referralCode: string | null;
+  verifiedReferrals: number;
+  activeAdsCount: number;
+  campaignsCount: number;
+  appointmentsCount: number;
+  createdAt: string;
+}
+
+export interface AdminBusinessesResponse {
+  businesses: AdminBusinessItem[];
+  summary: {
+    totalBusinesses: number;
+    verifiedBusinesses: number;
+    pendingBusinesses: number;
+    cities: string[];
+    categories: string[];
+  };
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    hasMore: boolean;
+  };
+}
+

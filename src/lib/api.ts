@@ -42,6 +42,7 @@ import {
   OtaReleaseItem,
   SecurityEventType,
   SecurityLogsResponse,
+  AdminBusinessesResponse,
 } from './types';
 
 const DEFAULT_API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://civarimda.com.tr/api';
@@ -915,6 +916,32 @@ class ApiClient {
     return this.request<PushCampaignItem>('/admin/notifications/send', {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  }
+
+  // Businesses (Admin)
+  async getBusinesses(params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    verified?: 'true' | 'false';
+    city?: string;
+    category?: string;
+  }): Promise<AdminBusinessesResponse> {
+    const query = new URLSearchParams();
+    if (params?.page) query.set('page', String(params.page));
+    if (params?.limit) query.set('limit', String(params.limit));
+    if (params?.search) query.set('search', params.search);
+    if (params?.verified) query.set('verified', params.verified);
+    if (params?.city) query.set('city', params.city);
+    if (params?.category) query.set('category', params.category);
+    return this.request<AdminBusinessesResponse>(`/admin/businesses?${query.toString()}`);
+  }
+
+  async verifyBusiness(id: string, verified: boolean): Promise<{ id: string; businessVerified: boolean }> {
+    return this.request(`/admin/businesses/${id}/verify`, {
+      method: 'POST',
+      body: JSON.stringify({ verified }),
     });
   }
 }

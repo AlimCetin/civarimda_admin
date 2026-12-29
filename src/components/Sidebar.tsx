@@ -24,6 +24,7 @@ import {
   QrCode,
   MessageCircleWarning,
   Bell,
+  Building2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -34,6 +35,7 @@ export const Sidebar: React.FC = () => {
   const navItems = [
     { label: 'Genel Bakış', href: '/', icon: LayoutDashboard },
     { label: 'Kullanıcılar', href: '/users', icon: Users },
+    { label: 'İşletmeler', href: '/businesses', icon: Building2 },
     { label: 'Kampanyalar', href: '/campaigns', icon: Tag },
     { label: 'Keşif Yerleri', href: '/places', icon: Compass },
     { label: 'Haberler & Duyurular', href: '/news', icon: Newspaper },

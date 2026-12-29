@@ -44,7 +44,7 @@ import {
   SecurityLogsResponse,
 } from './types';
 
-const DEFAULT_API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://civarimda.onrender.com/api';
+const DEFAULT_API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://civarimda.com.tr/api';
 
 class ApiClient {
   private baseUrl: string;

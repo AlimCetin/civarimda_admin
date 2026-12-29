@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const DEFAULT_BACKEND = process.env.BACKEND_API_URL || 'https://civarimda.onrender.com/api';
+const DEFAULT_BACKEND = process.env.BACKEND_API_URL || 'https://civarimda.com.tr/api';
 
 /**
  * SSRF saldırılarını önlemek için proxy'nin yönlendirebileceği izinli backend kökenleri.
@@ -22,7 +22,7 @@ if (process.env.BACKEND_API_URL) {
 }
 
 function resolveAllowedTargetBase(rawHeader: string | null): string | null {
-  if (!rawHeader || rawHeader.includes('civarimda-api')) {
+  if (!rawHeader || rawHeader.includes('civarimda-api') || rawHeader.includes('civarimda.onrender.com')) {
     return DEFAULT_BACKEND;
   }
   try {

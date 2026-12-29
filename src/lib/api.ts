@@ -53,7 +53,7 @@ class ApiClient {
     this.baseUrl = DEFAULT_API_URL;
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem('civarimda_api_url');
-      if (stored && !stored.includes('civarimda-api')) {
+      if (stored && !stored.includes('civarimda-api') && !stored.includes('civarimda.onrender.com')) {
         this.baseUrl = stored;
       } else {
         localStorage.setItem('civarimda_api_url', DEFAULT_API_URL);

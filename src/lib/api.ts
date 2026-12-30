@@ -44,6 +44,7 @@ import {
   SecurityEventType,
   SecurityLogsResponse,
   AdminBusinessesResponse,
+  AdminMessageHistoryItem,
 } from './types';
 
 const DEFAULT_API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://civarimda.com.tr/api';
@@ -988,6 +989,13 @@ class ApiClient {
       method: 'DELETE',
       body: JSON.stringify({ reason }),
     });
+  }
+
+  async getAdminMessagesHistory(
+    page = 1,
+    limit = 25,
+  ): Promise<{ messages: AdminMessageHistoryItem[]; total: number }> {
+    return this.request(`/admin/messages/history?page=${page}&limit=${limit}`);
   }
 }
 

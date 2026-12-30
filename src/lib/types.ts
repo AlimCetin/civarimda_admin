@@ -334,6 +334,23 @@ export interface SecurityLogsResponse {
   };
 }
 
+export interface AdminMessageHistoryItem {
+  id: string;
+  title: string;
+  message: string;
+  targetUser: {
+    id: string;
+    fullName: string;
+    isBusiness: boolean;
+    businessName: string | null;
+  } | null;
+  senderAdmin: {
+    id: string;
+    fullName: string;
+  } | null;
+  createdAt: string;
+}
+
 export interface PaginatedResponse<T> {
   data?: T[];
   users?: T[];
@@ -642,5 +659,22 @@ export interface AdminBusinessesResponse {
     total: number;
     hasMore: boolean;
   };
+}
+
+export interface AdminMessageHistoryItem {
+  id: string;
+  title: string;
+  message: string;
+  targetUser: {
+    id: string;
+    fullName: string;
+    isBusiness: boolean;
+    businessName: string | null;
+  } | null;
+  senderAdmin: {
+    id: string;
+    fullName: string;
+  } | null;
+  createdAt: string;
 }
 

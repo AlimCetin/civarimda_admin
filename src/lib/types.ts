@@ -162,11 +162,21 @@ export interface NewsSourceItem {
 
 export type ConfessionStatus = 'active' | 'hidden_by_reports' | 'removed';
 
+export interface ConfessionAuthorSummary {
+  id: string;
+  fullName: string;
+  isPermanentlyBanned: boolean;
+  bannedUntil: string | null;
+  confessionStrikeCount: number;
+  confessionLockedUntil: string | null;
+}
+
 export interface AdminConfessionItem {
   id: string;
   text: string;
   city: string;
   status: ConfessionStatus;
+  author?: ConfessionAuthorSummary | null;
   likeCount: number;
   commentCount: number;
   reportCount: number;

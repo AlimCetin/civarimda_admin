@@ -13,6 +13,7 @@ import {
   NewsSourceItem,
   ConfessionStatus,
   AdminConfessionItem,
+  ConfessionAuthorSummary,
   ReferralAdminOverview,
   ReferralRewardAdminItem,
   ActivityLog,
@@ -664,6 +665,7 @@ class ApiClient {
     limit?: number;
   } = {}): Promise<{
     items: AdminConfessionItem[];
+    violators?: ConfessionAuthorSummary[];
     pagination: { page: number; limit: number; total: number; hasMore: boolean };
   }> {
     const query = new URLSearchParams();
@@ -672,6 +674,26 @@ class ApiClient {
     if (params.page) query.append('page', String(params.page));
     if (params.limit) query.append('limit', String(params.limit));
     return this.request(`/confessions/admin/all?${query.toString()}`);
+  }
+
+  async moderateConfessionAuthor(
+    userId: string,
+    payload: {
+      action: 'confession_lock' | 'confession_unlock' | 'account_ban' | 'account_unban';
+      durationHours?: number;
+      reason?: string;
+    },
+  ): Promise<{
+    success: boolean;
+    userId: string;
+    confessionStrikeCount: number;
+    confessionLockedUntil: string | null;
+    isPermanentlyBanned: boolean;
+  }> {
+    return this.request(`/confessions/admin/users/${userId}/moderate`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   }
 
   async updateAdminConfessionStatus(

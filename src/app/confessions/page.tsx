@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import {
   MessageCircleWarning,
   RefreshCw,
@@ -9,17 +10,27 @@ import {
   Trash2,
   MapPin,
   Flag,
+  Ban,
+  Lock,
+  Unlock,
+  ShieldAlert,
 } from 'lucide-react';
 import api from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
-import { AdminConfessionItem, ConfessionStatus } from '../../lib/types';
+import {
+  AdminConfessionItem,
+  ConfessionAuthorSummary,
+  ConfessionStatus,
+} from '../../lib/types';
 
 export default function ConfessionsAdminPage() {
   const { showToast } = useToast();
   const [items, setItems] = useState<AdminConfessionItem[]>([]);
+  const [violators, setViolators] = useState<ConfessionAuthorSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<ConfessionStatus | ''>('');
   const [cityFilter, setCityFilter] = useState('');
+  const [moderatingUserId, setModeratingUserId] = useState<string | null>(null);
 
   const loadConfessions = useCallback(async () => {
     setLoading(true);
@@ -30,6 +41,7 @@ export default function ConfessionsAdminPage() {
         limit: 50,
       });
       setItems(res.items || []);
+      setViolators(res.violators || []);
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : 'İtiraflar yüklenemedi.', 'error');
     } finally {
@@ -37,9 +49,56 @@ export default function ConfessionsAdminPage() {
     }
   }, [statusFilter, cityFilter, showToast]);
 
+  const handleModerateAuthor = async (
+    userId: string,
+    fullName: string,
+    action: 'confession_lock' | 'confession_unlock' | 'account_ban' | 'account_unban',
+    durationHours?: number,
+  ) => {
+    setModeratingUserId(userId);
+    try {
+      await api.moderateConfessionAuthor(userId, { action, durationHours });
+      const msg =
+        action === 'confession_lock'
+          ? `${fullName} için itiraf paylaşımı ${durationHours || 24} saat kapatıldı.`
+          : action === 'confession_unlock'
+            ? `${fullName} itiraf kilidi kaldırıldı.`
+            : action === 'account_ban'
+              ? `${fullName} hesabı kalıcı olarak banlandı.`
+              : `${fullName} hesap banı kaldırıldı.`;
+      showToast(msg, 'success');
+      await loadConfessions();
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'İşlem başarısız.', 'error');
+    } finally {
+      setModeratingUserId(null);
+    }
+  };
+
   useEffect(() => {
-    loadConfessions();
-  }, [loadConfessions]);
+    let active = true;
+    api
+      .getAdminConfessions({
+        status: statusFilter || undefined,
+        city: cityFilter.trim() || undefined,
+        limit: 50,
+      })
+      .then((res) => {
+        if (!active) return;
+        setItems(res.items || []);
+        setViolators(res.violators || []);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        showToast(err instanceof Error ? err.message : 'İtiraflar yüklenemedi.', 'error');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [statusFilter, cityFilter, showToast]);
 
   const handleStatusChange = async (id: string, status: ConfessionStatus) => {
     try {
@@ -130,8 +189,18 @@ export default function ConfessionsAdminPage() {
                   <tr key={c.id}>
                     <td style={{ maxWidth: 420 }}>
                       <p style={{ color: '#fff', fontSize: 13, lineHeight: 1.5, margin: 0 }}>{c.text}</p>
-                      <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 4 }}>
-                        Beğeni: {c.likeCount} • Yorum: {c.commentCount}
+                      <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 4, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <span>Beğeni: {c.likeCount} • Yorum: {c.commentCount}</span>
+                        {c.author && (
+                          <Link href={`/users/${c.author.id}`} style={{ color: '#38bdf8', textDecoration: 'underline' }}>
+                            Yazar: {c.author.fullName}
+                          </Link>
+                        )}
+                        {c.author && c.author.confessionStrikeCount > 0 && (
+                          <span className="badge badge-warning" style={{ fontSize: 10 }}>
+                            {c.author.confessionStrikeCount} Küfür/İhlal Uyarısı
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td>
@@ -157,7 +226,7 @@ export default function ConfessionsAdminPage() {
                       {new Date(c.createdAt).toLocaleString('tr-TR')}
                     </td>
                     <td style={{ textAlign: 'right' }}>
-                      <div style={{ display: 'inline-flex', gap: 6 }}>
+                      <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                         {c.status !== 'active' && (
                           <button
                             onClick={() => handleStatusChange(c.id, 'active')}
@@ -185,6 +254,22 @@ export default function ConfessionsAdminPage() {
                             <Trash2 size={14} />
                           </button>
                         )}
+                        {c.author && (
+                          <button
+                            onClick={() =>
+                              handleModerateAuthor(
+                                c.author!.id,
+                                c.author!.fullName,
+                                c.author!.isPermanentlyBanned ? 'account_unban' : 'account_ban',
+                              )
+                            }
+                            disabled={moderatingUserId === c.author.id}
+                            className={c.author.isPermanentlyBanned ? 'btn btn-secondary btn-sm' : 'btn btn-danger btn-sm'}
+                            title={c.author.isPermanentlyBanned ? 'Hesap Banını Kaldır' : 'Yazarı Banla'}
+                          >
+                            <Ban size={14} />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -193,6 +278,100 @@ export default function ConfessionsAdminPage() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Küfür / İhlal Uyarı Listesi */}
+      <div className="glass-card" style={{ marginTop: 22, padding: 20 }}>
+        <h2 style={{ fontSize: 16, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+          <ShieldAlert size={18} color="#f59e0b" />
+          Küfür / Kural İhlali Yapan Kullanıcılar
+        </h2>
+        {violators.length === 0 ? (
+          <p style={{ fontSize: 13, color: 'var(--text-dim)' }}>
+            Henüz küfür/hakaret uyarısı veya itiraf kilidi alan kullanıcı yok.
+          </p>
+        ) : (
+          <div className="table-container">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Kullanıcı</th>
+                  <th>İhlal Sayısı</th>
+                  <th>İtiraf Durumu</th>
+                  <th style={{ textAlign: 'right' }}>İşlem</th>
+                </tr>
+              </thead>
+              <tbody>
+                {violators.map((v) => {
+                  const isConfessionLocked = Boolean(
+                    v.confessionLockedUntil && new Date(v.confessionLockedUntil) > new Date(),
+                  );
+                  return (
+                    <tr key={v.id}>
+                      <td>
+                        <Link href={`/users/${v.id}`} style={{ color: '#38bdf8', fontWeight: 600, textDecoration: 'underline' }}>
+                          {v.fullName}
+                        </Link>
+                      </td>
+                      <td>
+                        <span className="badge badge-warning">{v.confessionStrikeCount} Uyarı</span>
+                      </td>
+                      <td>
+                        {v.isPermanentlyBanned ? (
+                          <span className="badge badge-danger">Hesap Banlı</span>
+                        ) : isConfessionLocked ? (
+                          <span className="badge badge-danger">
+                            Kilitli ({new Date(v.confessionLockedUntil!).toLocaleString('tr-TR')} tarihine kadar)
+                          </span>
+                        ) : (
+                          <span className="badge badge-neutral">Uyarıldı (Açık)</span>
+                        )}
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                          {isConfessionLocked ? (
+                            <button
+                              className="btn btn-secondary btn-sm"
+                              disabled={moderatingUserId === v.id}
+                              onClick={() => handleModerateAuthor(v.id, v.fullName, 'confession_unlock')}
+                            >
+                              <Unlock size={13} /> Kilidi Aç
+                            </button>
+                          ) : (
+                            <button
+                              className="btn btn-secondary btn-sm"
+                              disabled={moderatingUserId === v.id}
+                              onClick={() => handleModerateAuthor(v.id, v.fullName, 'confession_lock', 24)}
+                            >
+                              <Lock size={13} /> 24s Kapat
+                            </button>
+                          )}
+                          {v.isPermanentlyBanned ? (
+                            <button
+                              className="btn btn-secondary btn-sm"
+                              disabled={moderatingUserId === v.id}
+                              onClick={() => handleModerateAuthor(v.id, v.fullName, 'account_unban')}
+                            >
+                              Banı Kaldır
+                            </button>
+                          ) : (
+                            <button
+                              className="btn btn-danger btn-sm"
+                              disabled={moderatingUserId === v.id}
+                              onClick={() => handleModerateAuthor(v.id, v.fullName, 'account_ban')}
+                            >
+                              <Ban size={13} /> Banla
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

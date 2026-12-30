@@ -8,7 +8,12 @@ export const metadata: Metadata = {
   title: 'Civarımda - Yönetim Konsolu & Admin Paneli',
   description: 'Civarımda platformu için gelişmiş, gerçek zamanlı yönetim ve moderasyon paneli',
   icons: {
-    icon: '/favicon.ico',
+    icon: [
+      { url: '/icon.png?v=2', type: 'image/png', sizes: '192x192' },
+      { url: '/favicon.ico?v=2', sizes: '48x48' },
+    ],
+    shortcut: '/favicon.ico?v=2',
+    apple: '/apple-icon.png?v=2',
   },
 };
 

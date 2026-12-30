@@ -11,7 +11,6 @@ import {
   ShieldCheck,
   Activity,
   LogOut,
-  Sparkles,
   Tag,
   Compass,
   MessageSquare,
@@ -84,14 +83,20 @@ export const Sidebar: React.FC = () => {
             width: 40,
             height: 40,
             borderRadius: 12,
-            background: 'var(--primary-gradient)',
+            overflow: 'hidden',
+            background: '#0b1b32',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             boxShadow: '0 4px 14px var(--primary-glow)',
+            flexShrink: 0,
           }}
         >
-          <Sparkles size={20} color="#fff" />
+          <img
+            src="/logo.png"
+            alt="Civarımda"
+            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+          />
         </div>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

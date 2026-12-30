@@ -5,7 +5,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '../context/AuthContext';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
-import { Sparkles } from 'lucide-react';
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -42,7 +41,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             width: 48,
             height: 48,
             borderRadius: 14,
-            background: 'var(--primary-gradient)',
+            overflow: 'hidden',
+            background: '#0b1b32',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -50,7 +50,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           }}
           className="pulse-glow"
         >
-          <Sparkles size={24} color="#fff" />
+          <img
+            src="/logo.png"
+            alt="Civarımda"
+            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+          />
         </div>
         <p style={{ color: 'var(--text-muted)', fontSize: 13, fontWeight: 500 }}>
           Yönetici Oturumu Doğrulanıyor...

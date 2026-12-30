@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Lock, Mail, Shield, Sparkles, ArrowRight, Server, Check } from 'lucide-react';
+import { Lock, Mail, ArrowRight, Server, Check } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import api from '../../lib/api';
@@ -36,11 +36,11 @@ export default function LoginPage() {
   };
 
   const handleApiToggle = () => {
-    const isCloud = apiUrl.includes('render.com');
-    const newUrl = isCloud ? 'http://localhost:3000/api' : 'https://civarimda.onrender.com/api';
+    const isCloud = apiUrl.includes('civarimda.com.tr');
+    const newUrl = isCloud ? 'http://localhost:3000/api' : 'https://civarimda.com.tr/api';
     api.setBaseUrl(newUrl);
     setApiUrl(newUrl);
-    showToast(`API hedefi: ${isCloud ? 'Localhost' : 'Render Bulut'} olarak ayarlandı`, 'info');
+    showToast(`API hedefi: ${isCloud ? 'Localhost' : 'Canlı Sunucu'} olarak ayarlandı`, 'info');
   };
 
   return (
@@ -76,14 +76,19 @@ export default function LoginPage() {
               height: 56,
               margin: '0 auto 16px',
               borderRadius: 16,
-              background: 'var(--primary-gradient)',
+              overflow: 'hidden',
+              background: '#0b1b32',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               boxShadow: '0 8px 24px var(--primary-glow)',
             }}
           >
-            <Shield size={28} color="#fff" />
+            <img
+              src="/logo.png"
+              alt="Civarımda"
+              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            />
           </div>
           <h1 style={{ fontSize: 24, fontWeight: 800, color: '#fff', letterSpacing: '-0.02em' }}>
             Civarımda Admin

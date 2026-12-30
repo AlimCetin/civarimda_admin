@@ -1,20 +1,16 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Lock, Mail, ArrowRight, Server, Check } from 'lucide-react';
+import { Lock, Mail, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import api from '../../lib/api';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [apiUrl, setApiUrl] = useState(() => api.getBaseUrl());
   const { login } = useAuth();
   const { showToast } = useToast();
-  const router = useRouter();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,14 +29,6 @@ export default function LoginPage() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleApiToggle = () => {
-    const isCloud = apiUrl.includes('civarimda.com.tr');
-    const newUrl = isCloud ? 'http://localhost:3000/api' : 'https://civarimda.com.tr/api';
-    api.setBaseUrl(newUrl);
-    setApiUrl(newUrl);
-    showToast(`API hedefi: ${isCloud ? 'Localhost' : 'Canlı Sunucu'} olarak ayarlandı`, 'info');
   };
 
   return (
@@ -156,27 +144,6 @@ export default function LoginPage() {
             )}
           </button>
         </form>
-
-        {/* API Switcher Footer */}
-        <div style={{ marginTop: 20, textAlign: 'center' }}>
-          <button
-            type="button"
-            onClick={handleApiToggle}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--text-dim)',
-              fontSize: 11,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
-            <Server size={12} />
-            <span>API: {apiUrl.includes('render.com') ? 'Render Cloud (Canlı)' : 'Localhost (Yerel)'}</span>
-          </button>
-        </div>
       </div>
     </div>
   );

@@ -3,18 +3,10 @@
 import React, { useState, useEffect } from 'react';
 import { Activity, Globe, RefreshCw, Server } from 'lucide-react';
 import api from '../lib/api';
-import { useToast } from '../context/ToastContext';
 
 export const Header: React.FC = () => {
-  const [currentApiUrl, setCurrentApiUrl] = useState('');
   const [isHealthy, setIsHealthy] = useState<boolean | null>(null);
   const [checking, setChecking] = useState(false);
-  const { showToast } = useToast();
-
-  useEffect(() => {
-    setCurrentApiUrl(api.getBaseUrl());
-    checkHealth();
-  }, []);
 
   const checkHealth = async () => {
     setChecking(true);
@@ -33,16 +25,16 @@ export const Header: React.FC = () => {
     }
   };
 
-  const toggleApiEnvironment = () => {
-    const isCloud = currentApiUrl.includes('render.com');
-    const newUrl = isCloud ? 'http://localhost:3000/api' : 'https://civarimda.com.tr/api';
-    api.setBaseUrl(newUrl);
-    setCurrentApiUrl(newUrl);
-    showToast(`API sunucusu değiştirildi: ${isCloud ? 'Yerel (Localhost)' : 'Canlı Bulut (Render)'}`, 'info');
-    setTimeout(() => {
-      checkHealth();
-    }, 500);
-  };
+  useEffect(() => {
+    void api.getHealth().then((res) => {
+      const healthy =
+        res.status === 'ok' ||
+        res.status?.toLowerCase() === 'ok' ||
+        res.status?.toLowerCase() === 'healthy' ||
+        res.database?.status === 'connected';
+      setIsHealthy(healthy);
+    }).catch(() => setIsHealthy(false));
+  }, []);
 
   return (
     <header
@@ -105,18 +97,22 @@ export const Header: React.FC = () => {
 
       {/* Right Controls */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        {/* Toggle Backend Endpoint Button */}
-        <button
-          onClick={toggleApiEnvironment}
-          className="btn btn-secondary btn-sm"
-          style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}
-          title="Yerel ve Canlı API arasında geçiş yap"
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '5px 10px',
+            borderRadius: 'var(--radius-md)',
+            background: 'rgba(255,255,255,0.04)',
+            border: '1px solid var(--border-subtle)',
+            fontSize: 12,
+            color: 'var(--text-muted)',
+          }}
         >
           <Globe size={14} color="#818cf8" />
-          <span>
-            {currentApiUrl.includes('render.com') ? 'Render Bulut API' : 'Localhost:3000'}
-          </span>
-        </button>
+          <span>civarimda.com.tr</span>
+        </div>
 
         {/* Live System Status Link */}
         <a
